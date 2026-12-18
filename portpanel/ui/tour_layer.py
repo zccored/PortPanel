@@ -237,10 +237,17 @@ class _Bubble(QFrame):
 
         self._nav = nav
         self._width = BUBBLE_W
+        # 气泡可拖动：用户觉得挡住地方就拎走；拖动后本步内不再自动摆位
+        self._drag_off = None
+        self._user_moved = False
+        self.setCursor(Qt.CursorShape.SizeAllCursor)
+        self.setToolTip('按住气泡空白处可拖动')
 
     def set_content(self, step: TourStep, index: int, total: int,
                     waiting: bool, last: bool, already: bool = False) -> None:
         """填内容。
+
+        每次 set_content = 进入新的一步：清掉上一步的「用户拖过」，重新自动摆位。
 
         `waiting` 与 `already` **互斥**，表达三种状态：
 
@@ -249,6 +256,7 @@ class _Bubble(QFrame):
         * ``waiting=True`` —— 正在等他动手：显示 ⏳ 提示，主按钮是「跳过这步」。
         * 两者都 False —— 纯讲解：主按钮「下一步 / 完成」。
         """
+        self._user_moved = False
         self.lb_title.setText(step.title)
         self.lb_body.setText(step.body or '')
         self.lb_body.setVisible(bool(step.body))
@@ -284,22 +292,71 @@ class _Bubble(QFrame):
         self.setFixedHeight(lay.heightForWidth(self._width))
         lay.activate()
 
-    def place(self, hole: QRect, anchor: str, bounds: QRect) -> None:
-        w, h = self.width(), self.height()
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_off = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag_off is not None and (event.buttons() & Qt.MouseButton.LeftButton):
+            self.move(event.globalPosition().toPoint() - self._drag_off)
+            if not self._user_moved:
+                self._user_moved = True
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._drag_off = None
+        super().mouseReleaseEvent(event)
+
+    def _xy_for(self, anchor, hole, w, h):
         if anchor == 'left':
-            x, y = hole.left() - w - BUBBLE_GAP, hole.top()
-        elif anchor == 'above':
-            x, y = hole.center().x() - w // 2, hole.top() - h - BUBBLE_GAP
-        elif anchor == 'below':
-            x, y = hole.center().x() - w // 2, hole.bottom() + BUBBLE_GAP
-        elif anchor == 'center':
-            x, y = hole.center().x() - w // 2, hole.center().y() - h // 2
-        else:
-            x, y = hole.right() + BUBBLE_GAP, hole.top()
-        # 贴边时钳回窗口内，别让气泡跑出去
-        x = max(bounds.left() + 10, min(x, bounds.right() - w - 10))
-        y = max(bounds.top() + 10, min(y, bounds.bottom() - h - 10))
-        self.move(x, y)
+            return hole.left() - w - BUBBLE_GAP, hole.top()
+        if anchor == 'above':
+            return hole.center().x() - w // 2, hole.top() - h - BUBBLE_GAP
+        if anchor == 'below':
+            return hole.center().x() - w // 2, hole.bottom() + BUBBLE_GAP
+        if anchor == 'center':
+            return hole.center().x() - w // 2, hole.center().y() - h // 2
+        return hole.right() + BUBBLE_GAP, hole.top()
+
+    def place(self, hole: QRect, anchor: str, bounds: QRect) -> None:
+        if getattr(self, '_user_moved', False):
+            return                      # 用户自己拖走过 → 本步内别再把它挪回来
+        w, h = self.width(), self.height()
+        # 首选 anchor；如果放上去会挡住被高亮的目标，就翻到对侧；
+        # 还不行就依次试其余方向（底部的目标最常见：气泡放上面，别压在选项卡上）
+        order = [anchor]
+        flip = {'above': 'below', 'below': 'above', 'left': 'right', 'right': 'left'}
+        order.append(flip.get(anchor, anchor))
+        order += [a for a in ('above', 'below', 'left', 'right') if a not in order]
+
+        def _clamped(a):
+            x, y = self._xy_for(a, hole, w, h)
+            # 贴边时钳回窗口内，别让气泡跑出去
+            x = max(bounds.left() + 10, min(x, bounds.right() - w - 10))
+            y = max(bounds.top() + 10, min(y, bounds.bottom() - h - 10))
+            return x, y
+
+        chosen = None
+        best = None
+        for a in order:
+            x, y = _clamped(a)
+            r = QRect(x, y, w, h)
+            inter = r.intersected(hole)
+            area = inter.width() * inter.height() if not inter.isEmpty() else 0
+            if area == 0:
+                chosen = (x, y)
+                break
+            if best is None or area < best[0]:
+                best = (area, (x, y))
+        if chosen is None:
+            # 目标太大（比如整块画布）时怎么放都会压住一点 → 选压住面积最小的
+            chosen = best[1] if best else _clamped(anchor)
+        self.move(*chosen)
 
 
 # ==================== 引擎 ====================
@@ -331,6 +388,10 @@ class GuidedTour(QObject):
         self._poll = QTimer(self)
         self._poll.setInterval(POLL_MS)
         self._poll.timeout.connect(self._check_done)
+        # 遮罩洞几何自检：布局/滚动/页面切换会让目标控件挪位置，洞不跟着挪就“错位”
+        self._geom = QTimer(self)
+        self._geom.setInterval(200)
+        self._geom.timeout.connect(self._sync_geometry)
         self._bubble.next_clicked.connect(self._on_next)
         self._bubble.back_clicked.connect(self._on_back)
         self._bubble.skip_clicked.connect(lambda: self.close(completed=False))
@@ -343,6 +404,10 @@ class GuidedTour(QObject):
             return
         self._active = True
         self._completed = False
+        try:
+            self._geom.start()
+        except Exception:
+            pass
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
@@ -360,6 +425,10 @@ class GuidedTour(QObject):
         self._completed = bool(completed)
         try:
             self._poll.stop()
+        except Exception:
+            pass
+        try:
+            self._geom.stop()
         except Exception:
             pass
         app = QApplication.instance()
@@ -509,6 +578,28 @@ class GuidedTour(QObject):
         else:
             self._poll.stop()
         self.step_changed.emit(index)
+
+    def _sync_geometry(self) -> None:
+        """每 200ms 对一次：当前步骤的遮罩洞是否还压着目标控件。
+
+        目标被布局挤动 / 滚动 / 切换页签之后，旧洞就会「错位」，
+        这里发现矩形变了就重新算一次（不推进步骤、不重播气泡文字）。
+        """
+        if not self._active or self._win is None:
+            return
+        if not (0 <= self._idx < len(self._steps)):
+            return
+        try:
+            step = self._steps[self._idx]
+            _w, rect = self._resolve(step)
+            if rect is None:
+                return
+            hole = rect.adjusted(-HOLE_PAD, -HOLE_PAD, HOLE_PAD, HOLE_PAD)
+            if hole == getattr(self, '_hole_rect', None):
+                return
+            self._refresh_geometry()
+        except Exception:
+            pass
 
     def _refresh_geometry(self) -> None:
         """窗口大小/位置变了：跟着挪一次（不推进步骤）。"""
