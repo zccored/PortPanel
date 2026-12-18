@@ -65,3 +65,23 @@ def test_bubble_min_overlap_when_no_side_fits(app):
     assert overlap < b.width() * b.height() * 0.5, (overlap, r)
     assert bounds.contains(r)
     win.close()
+
+
+def test_bubble_is_draggable_and_stays(app):
+    """气泡可用鼠标拖走；拖过之后 place() 不再把它挪回原位（换步骤才复位）。"""
+    from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from portpanel.ui.tour_layer import _Bubble
+    win = QWidget(); win.resize(900, 600); win.show()
+    b = _Bubble(win); b.show(); b.move(100, 100)
+    gp = b.mapToGlobal(QPoint(20, 10))
+    b.mousePressEvent(QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(20, 10),
+                                   QPointF(gp), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+    gp2 = b.mapToGlobal(QPoint(220, 180))
+    b.mouseMoveEvent(QMouseEvent(QEvent.Type.MouseMove, QPointF(220, 180),
+                                  QPointF(gp2), Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    assert b._user_moved is True
+    pos = (b.x(), b.y())
+    b.place(QRect(0, 0, 100, 50), 'right', win.rect())
+    assert (b.x(), b.y()) == pos
+    win.close()

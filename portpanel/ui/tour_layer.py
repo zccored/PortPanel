@@ -237,10 +237,17 @@ class _Bubble(QFrame):
 
         self._nav = nav
         self._width = BUBBLE_W
+        # 气泡可拖动：用户觉得挡住地方就拎走；拖动后本步内不再自动摆位
+        self._drag_off = None
+        self._user_moved = False
+        self.setCursor(Qt.CursorShape.SizeAllCursor)
+        self.setToolTip('按住气泡空白处可拖动')
 
     def set_content(self, step: TourStep, index: int, total: int,
                     waiting: bool, last: bool, already: bool = False) -> None:
         """填内容。
+
+        每次 set_content = 进入新的一步：清掉上一步的「用户拖过」，重新自动摆位。
 
         `waiting` 与 `already` **互斥**，表达三种状态：
 
@@ -249,6 +256,7 @@ class _Bubble(QFrame):
         * ``waiting=True`` —— 正在等他动手：显示 ⏳ 提示，主按钮是「跳过这步」。
         * 两者都 False —— 纯讲解：主按钮「下一步 / 完成」。
         """
+        self._user_moved = False
         self.lb_title.setText(step.title)
         self.lb_body.setText(step.body or '')
         self.lb_body.setVisible(bool(step.body))
@@ -284,6 +292,26 @@ class _Bubble(QFrame):
         self.setFixedHeight(lay.heightForWidth(self._width))
         lay.activate()
 
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_off = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag_off is not None and (event.buttons() & Qt.MouseButton.LeftButton):
+            self.move(event.globalPosition().toPoint() - self._drag_off)
+            if not self._user_moved:
+                self._user_moved = True
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._drag_off = None
+        super().mouseReleaseEvent(event)
+
     def _xy_for(self, anchor, hole, w, h):
         if anchor == 'left':
             return hole.left() - w - BUBBLE_GAP, hole.top()
@@ -296,6 +324,8 @@ class _Bubble(QFrame):
         return hole.right() + BUBBLE_GAP, hole.top()
 
     def place(self, hole: QRect, anchor: str, bounds: QRect) -> None:
+        if getattr(self, '_user_moved', False):
+            return                      # 用户自己拖走过 → 本步内别再把它挪回来
         w, h = self.width(), self.height()
         # 首选 anchor；如果放上去会挡住被高亮的目标，就翻到对侧；
         # 还不行就依次试其余方向（底部的目标最常见：气泡放上面，别压在选项卡上）
