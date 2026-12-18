@@ -191,15 +191,7 @@ class EdgeDock(QObject):
         """面板松手时调用：贴边就吸附并收起，否则解除吸附。"""
         g = self.w.frameGeometry()
         geo = self._geo()
-        side = None
-        if abs(g.left() - geo.left()) <= self.SNAP_PX:
-            side = 'left'
-        elif abs(g.right() - geo.right()) <= self.SNAP_PX:
-            side = 'right'
-        elif abs(g.top() - geo.top()) <= self.SNAP_PX:
-            side = 'top'
-        elif abs(g.bottom() - geo.bottom()) <= self.SNAP_PX:
-            side = 'bottom'
+        side = self._snap_side(g, geo)
         self.side = side
         self._timer.stop()
         self._edge_timer.stop()
@@ -211,6 +203,29 @@ class EdgeDock(QObject):
         else:
             self.hidden = False
             self._poll.stop()
+
+    def _snap_side(self, g, geo):
+        """松手时判断该吸到哪条边。
+
+        关键：**越过屏幕边缘也算贴边**。拖面板是按标题栏中线抓的，把鼠标甩到
+        屏幕左边时，窗口的 left 往往已经是负数（大半截在屏幕外）——以前用
+        abs(g.left() - geo.left()) <= 24 判断，这种情况直接判成「没贴边」，
+        所以左右两边怎么拖都吸不上（上下因为标题栏靠上，凑巧能落在 24px 内）。
+        现在改成：边越过或落在 SNAP_PX 之内都算，取离边缘最近的那条边。
+        """
+        cands = []
+        if g.left() <= geo.left() + self.SNAP_PX:
+            cands.append((max(0, g.left() - geo.left()), 'left'))
+        if g.right() >= geo.right() - self.SNAP_PX:
+            cands.append((max(0, geo.right() - g.right()), 'right'))
+        if g.top() <= geo.top() + self.SNAP_PX:
+            cands.append((max(0, g.top() - geo.top()), 'top'))
+        if g.bottom() >= geo.bottom() - self.SNAP_PX:
+            cands.append((max(0, geo.bottom() - g.bottom()), 'bottom'))
+        if not cands:
+            return None
+        cands.sort(key=lambda t: t[0])
+        return cands[0][1]
 
     # ---------- 位置计算 ----------
     def _hidden_pos(self):

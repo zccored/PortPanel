@@ -19,7 +19,10 @@ def app():
 def _settle(dock):
     """离屏测试里没有真正的事件循环推进动画 → 直接收尾，让 _anim_running() 为 False。"""
     try:
+        ev = dock._anim.endValue()
         dock._anim.stop()
+        if ev is not None:
+            dock.w.move(ev)          # 离屏没有真正的事件循环 → 直接把窗口挪到动画终点
     except Exception:
         pass
     dock._on_anim_finished()
@@ -98,3 +101,48 @@ def test_edge_timer_cancelled_when_pointer_returns(app):
     assert not dock._edge_timer.isActive()
     assert dock.hidden is False
     w.close()
+
+
+def test_drag_overshoot_snaps_left_right(app):
+    """按标题栏拖时窗口多半已越过屏幕边缘：越过也要算贴边（之前左右吸不上）。"""
+    from portpanel.ui.edge_dock import EdgeDock
+    geo = app.primaryScreen().availableGeometry()
+    for side, dx in (('left', -150), ('right', 120)):
+        w = QWidget()
+        w.resize(300, 200)
+        w.show()
+        g = w.frameGeometry()
+        if side == 'left':
+            w.move(geo.left() - 150, geo.top() + 40)        # 大半截在屏幕外
+        else:
+            w.move(geo.right() - g.width() + 1 + 120, geo.top() + 40)
+        dock = EdgeDock(w).attach()
+        dock.on_drag_end()
+        assert dock.side == side, (side, dock.side)
+        assert dock.hidden is True
+        _settle(dock)
+        # 收起后定位到该边：只留 STRIP 像素可见
+        hg = w.frameGeometry()
+        if side == 'left':
+            assert hg.left() == geo.left() - hg.width() + dock.STRIP
+        else:
+            assert hg.left() == geo.right() - dock.STRIP + 1
+        w.close()
+
+
+def test_drag_near_edge_still_snaps(app):
+    """原来的边界情况（边缘在 24px 内）不能坏。"""
+    from portpanel.ui.edge_dock import EdgeDock
+    geo = app.primaryScreen().availableGeometry()
+    w = QWidget(); w.resize(300, 200); w.show()
+    g = w.frameGeometry()
+    w.move(geo.right() - g.width() + 1 - 10, geo.top() + 60)   # 距右边 10px
+    dock = EdgeDock(w).attach(); dock.on_drag_end()
+    assert dock.side == 'right'
+    w.close()
+    # 屏幕中间 → 不吸附
+    w2 = QWidget(); w2.resize(300, 200); w2.show()
+    w2.move(geo.center().x() - 150, geo.center().y() - 100)
+    d2 = EdgeDock(w2).attach(); d2.on_drag_end()
+    assert d2.side is None
+    w2.close()
