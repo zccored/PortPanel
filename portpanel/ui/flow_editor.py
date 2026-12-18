@@ -10208,6 +10208,9 @@ class TransferDashboard(QWidget):
 
 
 # ================= 主编辑器 =================
+OUTPUT_HISTORY_MAX = 30      # 随图纸保存的输出历史条数上限
+
+
 class FlowEditorDialog(QDialog):
     def __init__(self, parent=None, config=None):
         super().__init__(parent)
@@ -11742,6 +11745,10 @@ class FlowEditorDialog(QDialog):
         self._apply_transfer_from_data(data)
 
         # 恢复右侧"数据处理/输出"标签页的上次保存历史记录
+        try:
+            self._output_history = list(data.get('output_history') or [])[-OUTPUT_HISTORY_MAX:]
+        except Exception:
+            self._output_history = []
         self._restore_saved_outputs()
         # 刷新列表
         self._refresh_flow_list()
@@ -12357,57 +12364,80 @@ class FlowEditorDialog(QDialog):
         return s if len(s) <= 60 else s[:60] + '...'
 
     def _restore_saved_outputs(self):
-        """加载 .wbt 后，在右侧"数据处理/输出"标签页恢复上次保存的历史记录。
+        """加载 .wbt 后在右侧「输出 / 数据处理」恢复上次保存的输出历史。
 
-        输出标签页：为每个带 result_json 的 API 节点重建 JSON 树输出块；
-        数据处理标签页：日志区追加历史条目（含 API 响应与数据处理结果）。
+        优先用 `output_history`（运行期每个输出块一条，含轮次标注，原样恢复）；
+        老图纸没有该键 → 回退到 result_json（每个 API 节点最后一条响应）。
         """
         self.output_layout_clear()
         self.api_log_text.clear()
+
+        def _color(m):
+            return {'GET': '#61af55', 'POST': '#55aaff', 'PUT': '#e5a53b',
+                    'DELETE': '#e06c75', 'PATCH': '#c678dd'}.get(m, '#aaaaaa')
+
         restored = 0
-        for node in self.scene.nodes:
-            if isinstance(node, APINode):
-                rj = getattr(node, 'result_json', None)
-                # 空结果（None / '' / [] / {}）不算历史：图纸里 result_json 默认是 ''，
-                # 以前只判 `is None` → 任何还没跑过的图纸打开都会多出一个空的
-                # 「历史记录（上次保存）」块，看起来像历史记录串到别的图纸里。
-                if rj is None or rj == '' or rj == [] or rj == {}:
-                    continue
-                method = (getattr(node, 'method', '') or 'GET').upper()
-                path = getattr(node, 'url_path', '/') or '/'
-                # ---- 输出标签页：重建输出条目（JSON 树，支持拖拽） ----
-                method_color = {
-                    'GET': '#61af55', 'POST': '#55aaff', 'PUT': '#e5a53b',
-                    'DELETE': '#e06c75', 'PATCH': '#c678dd'
-                }.get(method, '#aaaaaa')
-                title = (f"<b>[{method}] {path}</b> "
-                         f"<span style='color:#c9a94a;'>📜 历史记录（上次保存）</span>")
-                item = OutputItem(title, method_color)
-                item.menu_requested.connect(self._on_output_item_menu)
-                self._add_output_item(item)
-                bl = item.content_layout
-                tree = SourceJSONTreeWidget()
-                tree.populate(rj)
-                tree._source_node = node
-                tree.drag_started.connect(self._on_output_drag_started)
-                bl.addWidget(tree, 1)
-                bl.addWidget(_OutputResizeHandle(item))
-                # ---- 数据处理标签页：日志条目 ----
-                desc = self._describe_result(rj)
-                self.api_log_text.append(
-                    f"📜 [历史记录] [{method}] {path} — 上次保存的响应数据（{desc}）"
-                )
-                restored += 1
-            elif isinstance(node, DataProcessNode):
-                pd = getattr(node, 'processed_data', None)
-                sd = getattr(node, 'source_data', '')
-                if (pd not in (None, '')) or sd:
+        hist = list(getattr(self, '_output_history', []) or [])
+        for entry in hist:
+            if not isinstance(entry, dict):
+                continue
+            data = entry.get('data')
+            if data is None or data == '' or data == [] or data == {}:
+                continue
+            method = (entry.get('method') or 'GET').upper()
+            path = entry.get('path') or '/'
+            label = entry.get('label') or '[%s] %s' % (method, path)
+            title = ("<b>%s</b> <span style='color:#c9a94a;'>📜 历史记录（上次保存）</span>"
+                     % label)
+            item = OutputItem(title, _color(method))
+            item.menu_requested.connect(self._on_output_item_menu)
+            self._add_output_item(item)
+            bl = item.content_layout
+            tree = SourceJSONTreeWidget()
+            tree.populate(data)
+            tree.drag_started.connect(self._on_output_drag_started)
+            bl.addWidget(tree, 1)
+            bl.addWidget(_OutputResizeHandle(item))
+            self.api_log_text.append(
+                "📜 [历史记录] %s — 上次保存的响应数据（%s）"
+                % (label, self._describe_result(data)))
+            restored += 1
+
+        if not hist:
+            # 老图纸：没有 output_history 键 → 仍是按节点 result_json 恢复一条
+            for node in self.scene.nodes:
+                if isinstance(node, APINode):
+                    rj = getattr(node, 'result_json', None)
+                    if rj is None or rj == '' or rj == [] or rj == {}:
+                        continue
+                    method = (getattr(node, 'method', '') or 'GET').upper()
+                    path = getattr(node, 'url_path', '/') or '/'
+                    title = ("<b>[%s] %s</b> "
+                             "<span style='color:#c9a94a;'>📜 历史记录（上次保存）</span>"
+                             % (method, path))
+                    item = OutputItem(title, _color(method))
+                    item.menu_requested.connect(self._on_output_item_menu)
+                    self._add_output_item(item)
+                    bl = item.content_layout
+                    tree = SourceJSONTreeWidget()
+                    tree.populate(rj)
+                    tree._source_node = node
+                    tree.drag_started.connect(self._on_output_drag_started)
+                    bl.addWidget(tree, 1)
+                    bl.addWidget(_OutputResizeHandle(item))
                     self.api_log_text.append(
-                        f"🔧 [历史记录] 数据处理: 源数据={str(sd)[:80]!r} → "
-                        f"结果={str(pd)[:120]!r}"
-                    )
+                        "📜 [历史记录] [%s] %s — 上次保存的响应数据（%s）"
+                        % (method, path, self._describe_result(rj)))
+                    restored += 1
+                elif isinstance(node, DataProcessNode):
+                    pd = getattr(node, 'processed_data', None)
+                    sd = getattr(node, 'source_data', '')
+                    if (pd not in (None, '')) or sd:
+                        self.api_log_text.append(
+                            "🔧 [历史记录] 数据处理: 源数据=%r → 结果=%r"
+                            % (str(sd)[:80], str(pd)[:120]))
         if restored:
-            self.api_log_text.append(f"—— 共恢复 {restored} 条 API 历史记录 ——")
+            self.api_log_text.append("—— 共恢复 %d 条 API 历史记录 ——" % restored)
         return restored
 
     def _silent_load(self, data):
@@ -12721,6 +12751,13 @@ class FlowEditorDialog(QDialog):
 
         out = {'version': 1, 'nodes': nodes_data, 'connections': conns_data,
                'classes': classes_data}
+        # 输出历史：把本次运行产生的输出块随图纸保存（result_json 只留最后一次，不够用）
+        try:
+            _hist = list(getattr(self, '_output_history', []) or [])[-OUTPUT_HISTORY_MAX:]
+            if _hist:
+                out['output_history'] = _hist
+        except Exception:
+            pass
         # 数据传递参数：随图纸走（老图纸无此键 → 加载时用默认值并标记待落盘）
         if include_transfer:
             _d = self._active_dash()
@@ -15962,6 +15999,20 @@ class FlowEditorDialog(QDialog):
         QApplication.processEvents()
         return item, bl, dl_progress
 
+    def _record_output_history(self, node, data):
+        """记一条「本次运行的输出」——保存进 .wbt，下次打开原样恢复（比 result_json 完整）。"""
+        try:
+            method = (getattr(node, 'method', 'GET') or 'GET').upper()
+            path = getattr(node, 'url_path', '/') or '/'
+            hist = getattr(self, '_output_history', None)
+            if hist is None:
+                hist = self._output_history = []
+            hist.append({'label': '[%s] %s' % (method, path),
+                         'method': method, 'path': path, 'data': data})
+            del hist[:-OUTPUT_HISTORY_MAX]
+        except Exception:
+            pass
+
     def _finalize_output_block(self, bl, dl_progress, node, data):
         """下载完成后填充输出块内容（进度条状态由调用方设置，此处不覆盖）。"""
         if getattr(node, '_binary_content', False):
@@ -15997,6 +16048,7 @@ class FlowEditorDialog(QDialog):
             # 记录输出树对应的 API 节点：从输出栏拖拽数据时，DP 上游跟随该节点
             tree._source_node = node
             tree.drag_started.connect(self._on_output_drag_started)
+            self._record_output_history(node, data)
             bl.addWidget(tree, 1)  # 拉伸填充剩余空间，配合底部手柄调整高度
             bl.addWidget(_OutputResizeHandle(bl.parentWidget()))
 
@@ -17432,6 +17484,7 @@ class FlowEditorDialog(QDialog):
         'scene', 'view', 'undo_mgr', 'log_tabs',
         'output_layout', 'output_scroll', 'output_container',
         '_output_items', '_output_select_mode', '_output_max_items',
+        '_output_history',
         '_output_top_bar', '_output_bottom_bar',
         'btn_output_select_all', 'btn_output_delete_checked',
         'api_log_text', '_log_lines', '_log_rich_mode', '_rich_log_text',
@@ -17673,6 +17726,7 @@ class FlowEditorDialog(QDialog):
         ov.addWidget(tab['_output_bottom_bar'])
         right.addTab(output_tab, "输出")
         tab['_output_items'] = []
+        tab['_output_history'] = []
         tab['_output_select_mode'] = False
         tab['_output_max_items'] = 200
         # ---- 右侧栏 = [内边缘竖条][标签页本体]，竖条贴左边缘（靠画板那侧）----

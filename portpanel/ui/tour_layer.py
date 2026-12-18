@@ -358,6 +358,10 @@ class GuidedTour(QObject):
         self._poll = QTimer(self)
         self._poll.setInterval(POLL_MS)
         self._poll.timeout.connect(self._check_done)
+        # 遮罩洞几何自检：布局/滚动/页面切换会让目标控件挪位置，洞不跟着挪就“错位”
+        self._geom = QTimer(self)
+        self._geom.setInterval(200)
+        self._geom.timeout.connect(self._sync_geometry)
         self._bubble.next_clicked.connect(self._on_next)
         self._bubble.back_clicked.connect(self._on_back)
         self._bubble.skip_clicked.connect(lambda: self.close(completed=False))
@@ -370,6 +374,10 @@ class GuidedTour(QObject):
             return
         self._active = True
         self._completed = False
+        try:
+            self._geom.start()
+        except Exception:
+            pass
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
@@ -387,6 +395,10 @@ class GuidedTour(QObject):
         self._completed = bool(completed)
         try:
             self._poll.stop()
+        except Exception:
+            pass
+        try:
+            self._geom.stop()
         except Exception:
             pass
         app = QApplication.instance()
@@ -536,6 +548,28 @@ class GuidedTour(QObject):
         else:
             self._poll.stop()
         self.step_changed.emit(index)
+
+    def _sync_geometry(self) -> None:
+        """每 200ms 对一次：当前步骤的遮罩洞是否还压着目标控件。
+
+        目标被布局挤动 / 滚动 / 切换页签之后，旧洞就会「错位」，
+        这里发现矩形变了就重新算一次（不推进步骤、不重播气泡文字）。
+        """
+        if not self._active or self._win is None:
+            return
+        if not (0 <= self._idx < len(self._steps)):
+            return
+        try:
+            step = self._steps[self._idx]
+            _w, rect = self._resolve(step)
+            if rect is None:
+                return
+            hole = rect.adjusted(-HOLE_PAD, -HOLE_PAD, HOLE_PAD, HOLE_PAD)
+            if hole == getattr(self, '_hole_rect', None):
+                return
+            self._refresh_geometry()
+        except Exception:
+            pass
 
     def _refresh_geometry(self) -> None:
         """窗口大小/位置变了：跟着挪一次（不推进步骤）。"""
