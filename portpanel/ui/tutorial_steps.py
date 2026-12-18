@@ -38,25 +38,13 @@ def _tab_count(dlg):
 def build_steps(chapter_file: str, dlg) -> List[TourStep]:
     """按章节文件名（01-start.md …）返回该章的逐步指引。"""
     prefix = str(chapter_file)[:2]
-    if prefix == '01':
-        return _steps_01(dlg)
-    if prefix == '02':
-        return _steps_02(dlg)
-    if prefix == '03':
-        return _steps_03(dlg)
-    if prefix == '04':
-        return _steps_04(dlg)
-    if prefix == '05':
-        return _steps_05(dlg)
-    if prefix == '06':
-        return _steps_06(dlg)
-    if prefix == '07':
-        return _steps_07(dlg)
-    if prefix == '08':
-        return _steps_08(dlg)
-    if prefix == '09':
-        return _steps_09(dlg)
-    return []
+    fn = {
+        '01': _steps_01, '02': _steps_02, '03': _steps_03,
+        '04': _steps_drag,          # 新：输出树拖数据
+        '05': _steps_04, '06': _steps_05, '07': _steps_06,
+        '08': _steps_07, '09': _steps_08, '10': _steps_09,
+    }.get(prefix)
+    return fn(dlg) if fn else []
 
 
 # ---------------- 第 1 章：认识画板与图纸 ----------------
@@ -199,13 +187,119 @@ def _steps_03(dlg) -> List[TourStep]:
     ]
 
 
-# ---------------- 第 4 章：第一次执行 ----------------
+# ---------------- 第 4 章：从输出树拖数据 ----------------
+
+def _drag_trees(dlg):
+    """右侧「输出」选项卡里已经生成的 JSON 树（执行之后才会有）。"""
+    try:
+        from portpanel.ui.flow_editor import SourceJSONTreeWidget
+        return list(dlg.findChildren(SourceJSONTreeWidget))
+    except Exception:
+        return []
+
+
+def _drag_tree_has_data(dlg) -> bool:
+    for t in _drag_trees(dlg):
+        try:
+            if t.topLevelItemCount() > 0:
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _drag_tree_expanded(dlg) -> bool:
+    for t in _drag_trees(dlg):
+        try:
+            for i in range(t.topLevelItemCount()):
+                it = t.topLevelItem(i)
+                if it.isExpanded() or getattr(it, 'childCount', lambda: 0)() > 0 and any(
+                        it.child(j).isExpanded() for j in range(it.childCount())):
+                    return True
+        except Exception:
+            continue
+    return False
+
+
+def _drag_param_bound(dlg) -> bool:
+    """有参数已被拖入路径（API 节点 params 里的 source_path 非空）。"""
+    try:
+        for n in getattr(getattr(dlg, 'scene', None), 'nodes', []):
+            for p in (getattr(n, 'params', None) or []):
+                if isinstance(p, dict) and p.get('source_path'):
+                    return True
+    except Exception:
+        pass
+    return False
+
+
+def _steps_drag(dlg) -> List[TourStep]:
+    """第 4 章：临时 API 节点 → 执行一次 → 展开输出树 → 把子节点拖进元素框。"""
+    return [
+        TourStep(key='t04-demo',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='第 4 章 · 这张图纸只有一个「临时 API 节点」',
+                 body=('它指向公共示例接口 <code>https://jsonplaceholder.typicode.com/posts</code>，'
+                       '带一个查询参数 <code>userId=1</code>。<br><br>'
+                       '它是<b>临时模板</b>，不是你「📷 图源配置」里存的接口。<br>'
+                       '这一章只干一件事：<b>执行一次 → 得到输出树 → 把树枝拖进元素框</b>。'),
+                 anchor='right'),
+
+        TourStep(key='t04-run',
+                 target=lambda: getattr(dlg, 'btn_run', None),
+                 title='先点一次「▶ 执行」，树才会出现',
+                 body=('点 <b>▶ 执行</b>，等它跑完。<br><br>'
+                       '右侧「输出」选项卡里会出现一棵<b>键 / 值 / 类型</b> 三列的树 —— '
+                       '这就是刚才这次请求的结果。<br>'
+                       '<b>没执行过 = 没有树可拖</b>。'),
+                 anchor='below',
+                 done=lambda: _drag_tree_has_data(dlg),
+                 hint='点「▶ 执行」并等它跑完，出现输出树后自动继续'),
+
+        TourStep(key='t04-expand',
+                 target=lambda: (getattr(dlg, 'log_tabs', None).tabBar()
+                                 if getattr(dlg, 'log_tabs', None) is not None else None),
+                 title='切到「输出」选项卡，点 ▸ 展开一层',
+                 body=('点底部/右侧的 <b>「输出」</b> 选项卡切过去，<br>'
+                       '然后点树节点前面的 <b>▸</b> 把它展开。<br><br>'
+                       '<b>只有展开过的节点，子节点才能拖。</b>'),
+                 anchor='below',
+                 done=lambda: _drag_tree_expanded(dlg),
+                 hint='点「输出」选项卡，点 ▸ 展开一个节点后自动继续'),
+
+        TourStep(key='t04-drag',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='把子节点拖到 API 的「参数输入框」上',
+                 body=('从树里按住一个子节点（例如 <code>title</code>），'
+                       '拖到左侧 API 节点的<b>参数输入框</b>上松手。<br><br>'
+                       '会发生什么：<br>'
+                       '· 参数框里显示成那条路径（如 <code>$.title</code>）<br>'
+                       '· 如果这个参数原来连着线，会在中间自动插入一个<b>数据处理</b>框<br>'
+                       '· 程序记住 <code>source_path</code>，下次执行按路径取值'),
+                 anchor='right',
+                 done=lambda: _drag_param_bound(dlg),
+                 hint='把树里的子节点拖到左侧 API 的参数框上，成功后自动继续'),
+
+        TourStep(key='t04-rules',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='拖入规范：一共 4 个可落点',
+                 body=('① <b>API 参数输入框</b> → 绑定路径，必要时插数据处理框<br>'
+                       '② <b>API 拼合栏</b>（拼文字的输入框）→ 填数据并自动接上游，数组路径驱动内轮询<br>'
+                       '③ <b>容器框「创建时机」行</b> → 用这个字段的值当子文件夹名<br>'
+                       '④ <b>容器框「规则拼合栏」</b> → 填数据并自动接上游<br><br>'
+                       '拖到画布空白 / 标题行 = <b>什么也不会发生</b>（正常）。<br>'
+                       '路径是带下标的：<code>$.data.items[0].id</code>。'),
+                 anchor='right'),
+    ]
+
+
+# ---------------- 第 5 章：第一次执行 ----------------
 
 def _steps_04(dlg) -> List[TourStep]:
     return [
         TourStep(key='t04-run',
                  target=lambda: getattr(dlg, 'btn_run', None),
-                 title='第 4 章 · 点一下执行',
+                 title='第 5 章 · 点一下执行',
                  body=('点 <b>▶ 执行</b>，程序就按连线顺序跑一遍。<br><br>'
                        '跑的过程中按钮变成 <b>■ 停止</b>，再点一次可以中断。'),
                  anchor='below'),
@@ -255,13 +349,13 @@ def _click_log_tab_if_needed(dlg):
     except Exception:
         pass
 
-# ---------------- 第 5 章：调试 ----------------
+# ---------------- 第 6 章：调试 ----------------
 
 def _steps_05(dlg) -> List[TourStep]:
     return [
         TourStep(key='t05-hover',
                  target=lambda: getattr(dlg, 'btn_hover_tip', None),
-                 title='第 5 章 · 悬停说明',
+                 title='第 6 章 · 悬停说明',
                  body=('这个按钮是<b>悬停提示总闸</b>：开着时，鼠标停在任意元素框上都会弹出说明卡，'
                        '显示端口、当前值和是否已连线。'),
                  anchor='below'),
@@ -291,13 +385,13 @@ def _steps_05(dlg) -> List[TourStep]:
     ]
 
 
-# ---------------- 第 6 章：落盘 ----------------
+# ---------------- 第 7 章：落盘 ----------------
 
 def _steps_06(dlg) -> List[TourStep]:
     return [
         TourStep(key='t06-container',
                  target=lambda: getattr(dlg, 'btn_add_container', None),
-                 title='第 6 章 · 容器框：文件存到哪',
+                 title='第 7 章 · 容器框：文件存到哪',
                  body=('点 <b>📦 容器框</b> 放一个容器，再点框上的 <b>「选择存储路径」</b> 按钮选目录。<br>'
                        '把上游的输出连到容器的 <b>file</b> 输入点，文件就会落盘。<br><br>'
                        '文件按内容哈希命名，同样内容不会存两份。'),
@@ -322,13 +416,13 @@ def _steps_06(dlg) -> List[TourStep]:
     ]
 
 
-# ---------------- 第 7 章：完整工作流 ----------------
+# ---------------- 第 8 章：完整工作流 ----------------
 
 def _steps_07(dlg) -> List[TourStep]:
     return [
         TourStep(key='t07-pipeline',
                  target=lambda: getattr(dlg, 'view', None),
-                 title='第 7 章 · 一条完整流水线（5 个框、4 条线）',
+                 title='第 8 章 · 一条完整流水线（5 个框、4 条线）',
                  body=('这张演示图纸已经替你连好了：<br>'
                        '① API <code>/api/items</code>　→　② 数据处理 <code>$.data.items[*].id</code><br>'
                        '③ API <code>/api/items/{id}</code>　→　④ 数据处理 <code>$.data.file</code><br>'
@@ -359,15 +453,15 @@ def _steps_07(dlg) -> List[TourStep]:
                        '· 先看 ② 数出几个 id<br>'
                        '· 再看 ③ 有没有逐个发详情请求<br>'
                        '· 最后看 ⑤ 有没有 📦 已存<br><br>'
-                       '出问题就按第 5 章的办法：开断点、悬停看值。'),
+                       '出问题就按第 6 章的办法：开断点、悬停看值。'),
                  anchor='below'),
     ]
 
 
-# ---------------- 第 8 章：逻辑门 ----------------
+# ---------------- 第 9 章：逻辑门 ----------------
 
 def _switch_in_gate(dlg):
-    """画布上的逻辑门节点（第 8 章演示里只有一个）。"""
+    """画布上的逻辑门节点（第 9 章演示里只有一个）。"""
     for n in getattr(getattr(dlg, 'scene', None), 'nodes', []):
         if type(n).__name__ == 'SwitchNode':
             return n
@@ -392,11 +486,11 @@ def _gate_connected(dlg, param, source_path=None):
 
 
 def _steps_08(dlg) -> List[TourStep]:
-    """第 8 章：不预先连线 —— 指引带着用户把三根线画出来，画对才进下一步。"""
+    """第 9 章：不预先连线 —— 指引带着用户把三根线画出来，画对才进下一步。"""
     return [
         TourStep(key='t08-layout',
                  target=lambda: getattr(dlg, 'view', None),
-                 title='第 8 章 · 先认清这 4 个框',
+                 title='第 9 章 · 先认清这 4 个框',
                  body=('画布上已经放好了、但<b>还没连线</b>：<br>'
                        '· 左下 <b>API</b>（提供数据）<br>'
                        '· 上方 <b>数据处理</b> <code>$.data.ok</code> → 接门的 <b>in1</b><br>'
@@ -455,13 +549,13 @@ def _steps_08(dlg) -> List[TourStep]:
     ]
 
 
-# ---------------- 第 9 章：Alpha 工业线 ----------------
+# ---------------- 第 10 章：Alpha 工业线 ----------------
 
 def _steps_09(dlg) -> List[TourStep]:
     return [
         TourStep(key='t09-node',
                  target=lambda: getattr(dlg, 'view', None),
-                 title='第 9 章 · 端口节点（Modbus 示例）',
+                 title='第 10 章 · 端口节点（Modbus 示例）',
                  body=('工业协议不用 HTTP，用的是<b>端口节点</b>。<br>'
                        '画布上已放入一个 <b>Modbus TCP</b> 端口节点（示例）。<br><br>'
                        '双击它（或从端口工具里新建）可以配置：协议、监听地址、从站号、'

@@ -94,9 +94,9 @@ def test_storage_demo_creates_csv_and_dir():
 
 
 def test_nine_chapters_and_continuous():
-    """第 7~9 章已补齐，且「一口气学完」入口存在。"""
+    """10 章齐全（含第 4 章输出树拖数据），且「一口气学完」入口存在。"""
     from portpanel.ui.tutorial_chain import start_continuous
-    assert len(tut.CHAPTERS) == 9
+    assert len(tut.CHAPTERS) == 10
     assert callable(start_continuous)
     keys = [k for _f, _t, k in tut.CHAPTERS]
     for k in ('workflow', 'gate', 'industrial'):
@@ -114,3 +114,22 @@ def test_gate_demo_starts_without_wires():
     assert any(n.get('type') == 'SwitchNode' for n in g['nodes'])
     paths = {n.get('source_path') for n in g['nodes'] if n.get('source_path')}
     assert {'$.data.ok', '$.data.ready'} <= paths
+
+
+def test_output_drag_chapter_uses_temp_api_not_local_config():
+    """第 4 章：临时 API 节点指向公共示例（jsonplaceholder），并且不读本机 api_config。"""
+    d = tut.build_demo('drag')
+    assert len(d['nodes']) == 1
+    n = d['nodes'][0]
+    assert n['api_ref']['base_url'] == 'https://jsonplaceholder.typicode.com'
+    assert n['url_path'] == '/posts'
+    assert any(p['name'] == 'userId' for p in n['params'])
+    assert d['connections'] == []
+
+
+def test_chapter_order_has_drag_between_3_and_4():
+    names = [c[0] for c in tut.CHAPTERS]
+    assert names.index('04-output-drag.md') == names.index('03-data-flow.md') + 1
+    assert names.index('05-first-run.md') == names.index('04-output-drag.md') + 1
+    titles = [c[1] for c in tut.CHAPTERS]
+    assert titles[3].startswith('第 4 章')

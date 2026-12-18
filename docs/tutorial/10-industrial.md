@@ -1,4 +1,4 @@
-# 第 9 章 · Alpha 工业线：Modbus / PROFINET / WebSocket
+# 第 10 章 · Alpha 工业线：Modbus / PROFINET / WebSocket
 
 > 目标：认识「端口工具」，知道工业协议的端口节点怎么建、怎么看它的帧。
 
@@ -43,4 +43,4 @@
 **自检**：能说出端口节点和 API 节点的区别；能独立新建一个 Modbus 端口并启动它。
 
 ---
-上一章：[第 8 章](08-logic-gate.md)
+上一章：[第 9 章](09-logic-gate.md)

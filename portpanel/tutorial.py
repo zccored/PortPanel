@@ -14,15 +14,16 @@ __all__ = ['CHAPTERS', 'load_chapter', 'build_demo']
 
 # (文件名, 显示标题, 演示 key 或 None)
 CHAPTERS = [
-    ('01-start.md',      '第 1 章 · 认识端口画板与第一张图纸', 'start'),
-    ('02-api-node.md',   '第 2 章 · 找到接口，并把 API 框配好', 'api'),
-    ('03-data-flow.md',  '第 3 章 · 让数据流动：数据处理与参数替换', 'dataflow'),
-    ('04-first-run.md',  '第 4 章 · 第一次执行：轮询参数与日志', 'firstrun'),
-    ('05-debug.md',      '第 5 章 · 调试：断点、悬停卡与报文对照', 'debug'),
-    ('06-storage.md',    '第 6 章 · 把结果存下来：容器框与数据库框', 'storage'),
-    ('07-full-workflow.md', '第 7 章 · 完整工作流实战：列表→详情→落盘', 'workflow'),
-    ('08-logic-gate.md',    '第 8 章 · 逻辑门：给流程加条件闸门', 'gate'),
-    ('09-industrial.md',    '第 9 章 · Alpha 工业线：Modbus/PROFINET/WebSocket', 'industrial'),
+    ('01-start.md',          '第 1 章 · 认识端口画板与第一张图纸', 'start'),
+    ('02-api-node.md',       '第 2 章 · 找到接口，并把 API 框配好', 'api'),
+    ('03-data-flow.md',      '第 3 章 · 让数据流动：数据处理与参数替换', 'dataflow'),
+    ('04-output-drag.md',    '第 4 章 · 从输出树拖数据到元素框', 'drag'),
+    ('05-first-run.md',      '第 5 章 · 第一次执行：轮询参数与日志', 'firstrun'),
+    ('06-debug.md',          '第 6 章 · 调试：断点、悬停卡与报文对照', 'debug'),
+    ('07-storage.md',        '第 7 章 · 把结果存下来：容器框与数据库框', 'storage'),
+    ('08-full-workflow.md',  '第 8 章 · 完整工作流实战：列表→详情→落盘', 'workflow'),
+    ('09-logic-gate.md',     '第 9 章 · 逻辑门：给流程加条件闸门', 'gate'),
+    ('10-industrial.md',     '第 10 章 · Alpha 工业线：Modbus/PROFINET/WebSocket', 'industrial'),
 ]
 
 
@@ -161,6 +162,15 @@ def build_demo(key: str) -> dict | None:
              'ws_path': '', 'ws_direction': 'both',
              'inputs': ['in1'], 'outputs': []},
         ], 'connections': [], 'classes': []}
+
+    if key == 'drag':
+        # 章节专用的临时 API 节点：公共示例接口（不是本机图源配置里的任何条目）
+        api = _api((420, 200), '/posts', [_param('userId', '1', 'query')],
+                   base='https://jsonplaceholder.typicode.com')
+        api['api_ref'] = {'name': '临时示例接口（公共演示）',
+                          'base_url': 'https://jsonplaceholder.typicode.com',
+                          'endpoints': []}
+        return {'version': 1, 'nodes': [api], 'connections': [], 'classes': []}
 
     if key == 'storage':
         return {'version': 1, 'nodes': [
