@@ -263,7 +263,7 @@ def _steps_drag(dlg) -> List[TourStep]:
                  body=('点底部/右侧的 <b>「输出」</b> 选项卡切过去，<br>'
                        '然后点树节点前面的 <b>▸</b> 把它展开。<br><br>'
                        '<b>只有展开过的节点，子节点才能拖。</b>'),
-                 anchor='below',
+                 anchor='left',
                  done=lambda: _drag_tree_expanded(dlg),
                  hint='点「输出」选项卡，点 ▸ 展开一个节点后自动继续'),
 
