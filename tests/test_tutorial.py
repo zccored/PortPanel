@@ -91,3 +91,17 @@ def test_storage_demo_creates_csv_and_dir():
         from pathlib import Path
         assert 'tutorial_demos' in Path(n['file_path']).as_posix().lower()
     assert os.path.exists(path)
+
+
+def test_nine_chapters_and_continuous():
+    """第 7~9 章已补齐，且「一口气学完」入口存在。"""
+    from portpanel.ui.tutorial_chain import start_continuous
+    assert len(tut.CHAPTERS) == 9
+    assert callable(start_continuous)
+    keys = [k for _f, _t, k in tut.CHAPTERS]
+    for k in ('workflow', 'gate', 'industrial'):
+        assert k in keys and tut.build_demo(k) is not None
+    ind = tut.build_demo('industrial')
+    assert ind['nodes'][0]['type'] == 'PortNode'
+    gate = tut.build_demo('gate')
+    assert any(n.get('type') == 'SwitchNode' for n in gate['nodes'])

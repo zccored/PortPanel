@@ -50,6 +50,12 @@ def build_steps(chapter_file: str, dlg) -> List[TourStep]:
         return _steps_05(dlg)
     if prefix == '06':
         return _steps_06(dlg)
+    if prefix == '07':
+        return _steps_07(dlg)
+    if prefix == '08':
+        return _steps_08(dlg)
+    if prefix == '09':
+        return _steps_09(dlg)
     return []
 
 
@@ -312,5 +318,112 @@ def _steps_06(dlg) -> List[TourStep]:
                  body=('点 <b>🗄️ 数据库框</b>，会先让你选一个 .csv（可新建），选完节点就出现；<br>'
                        '写入模式 upsert + 主键列（如 id）＝ 有则更新、无则新增。<br><br>'
                        '<b>双击数据库框</b>会用系统默认程序打开它。'),
+                 anchor='below'),
+    ]
+
+
+# ---------------- 第 7 章：完整工作流 ----------------
+
+def _steps_07(dlg) -> List[TourStep]:
+    return [
+        TourStep(key='t07-pipeline',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='第 7 章 · 一条完整流水线（5 个框、4 条线）',
+                 body=('这张演示图纸已经替你连好了：<br>'
+                       '① API <code>/api/items</code>　→　② 数据处理 <code>$.data.items[*].id</code><br>'
+                       '③ API <code>/api/items/{id}</code>　→　④ 数据处理 <code>$.data.file</code><br>'
+                       '⑤ 容器框 <code>temp/tutorial_demos/files</code><br><br>'
+                       '从左到右 = 列表 → 逐项详情 → 取文件 → 落盘。'),
+                 anchor='right'),
+
+        TourStep(key='t07-fanout',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='② 里的 [*]：一个列表变 N 次请求',
+                 body=('数据处理路径 <code>$.data.items[*].id</code> 里的 <code>[*]</code> '
+                       '表示「列表里每一项都取一遍」——下游的 ③ 会被执行 N 次，每次换一个 id。<br><br>'
+                       '日志里会出现 <code>🔄 参数 \'id\' 检测到 N 个数组值，将逐一轮询</code>。'),
+                 anchor='left'),
+
+        TourStep(key='t07-container',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='⑤ 容器框：改到你自己的目录',
+                 body=('点 ⑤ 容器框上的 <b>「选择存储路径」</b> 换一个你找得到的文件夹。<br><br>'
+                       '执行后日志里 <code>📦 容器: 已存: …</code> 表示落盘成功；'
+                       '<code>⏸ 跳过存盘</code> 会写明原因（比如同内容已存在）。'),
+                 anchor='left'),
+
+        TourStep(key='t07-run',
+                 target=lambda: getattr(dlg, 'btn_run', None),
+                 title='跑一遍，看日志',
+                 body=('点 <b>▶ 执行</b>：<br>'
+                       '· 先看 ② 数出几个 id<br>'
+                       '· 再看 ③ 有没有逐个发详情请求<br>'
+                       '· 最后看 ⑤ 有没有 📦 已存<br><br>'
+                       '出问题就按第 5 章的办法：开断点、悬停看值。'),
+                 anchor='below'),
+    ]
+
+
+# ---------------- 第 8 章：逻辑门 ----------------
+
+def _steps_08(dlg) -> List[TourStep]:
+    return [
+        TourStep(key='t08-ports',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='第 8 章 · 逻辑门的 5 个端口',
+                 body=('画布上的绿色框就是<b>与门（AND）</b>：<br>'
+                       '· 左侧写入口：<code>in1</code>、<code>in2</code>（只认 true / false）<br>'
+                       '· 左侧还有 <code>data</code>（要放行的数据）<br>'
+                       '· 右侧输出：<code>OUT</code>（条件是否成立）、<code>data</code>（原样透传）<br><br>'
+                       '鼠标停在门上，悬停卡会列出这些端口。'),
+                 anchor='right'),
+
+        TourStep(key='t08-add',
+                 target=lambda: getattr(dlg, 'btn_add_switch', None),
+                 title='加门 / 换门：工具栏「🔀 开关」',
+                 body=('点 <b>🔀 开关</b> 会弹出三选一：<br>'
+                       '· <b>与门 AND</b>：in1 且 in2 都为 true 才放行<br>'
+                       '· <b>非门 NOT</b>：in1 为 false 时放行<br>'
+                       '· <b>异或门 XOR</b>：in1、in2 一真一假才放行'),
+                 anchor='below'),
+
+        TourStep(key='t08-rule',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='缺值会「等」，不会拿旧值乱跑',
+                 body=('门的输入必须正好是字符串 <code>true</code> / <code>false</code>；<br>'
+                       '没连、为空、别的文字 → 门停在「等待」，下游不会执行。<br><br>'
+                       '要放行的数据接 <code>data</code>；下游只看条件时接 <code>OUT</code>。'),
+                 anchor='left'),
+    ]
+
+
+# ---------------- 第 9 章：Alpha 工业线 ----------------
+
+def _steps_09(dlg) -> List[TourStep]:
+    return [
+        TourStep(key='t09-node',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='第 9 章 · 端口节点（Modbus 示例）',
+                 body=('工业协议不用 HTTP，用的是<b>端口节点</b>。<br>'
+                       '画布上已放入一个 <b>Modbus TCP</b> 端口节点（示例）。<br><br>'
+                       '双击它（或从端口工具里新建）可以配置：协议、监听地址、从站号、'
+                       '功能码/寄存器、槽位表（PROFINET）或 ws 路径（WebSocket）。'),
+                 anchor='right'),
+
+        TourStep(key='t09-console',
+                 target=lambda: getattr(dlg, 'btn_port_console', None),
+                 title='🖥 端口工具：统一管理所有端口',
+                 body=('点 <b>🖥 端口工具</b> 打开端口查看器：<br>'
+                       '· 列出已有端口（协议 / 监听地址 / 从站号）<br>'
+                       '· 新建、编辑、删除<br>'
+                       '· 起动/停止某个端口，并实时看它收发的帧'),
+                 anchor='below'),
+
+        TourStep(key='t09-heartbeat',
+                 target=lambda: getattr(dlg, 'btn_run', None),
+                 title='消息池与心跳',
+                 body=('端口收到的帧会进<b>消息池</b>（环形缓冲，下游按序取）；<br>'
+                       '<b>心跳同步</b>可暂停 / 单次放行 / 恢复，用来模拟设备在线状态。<br><br>'
+                       '试试点 <b>▶ 执行</b>：日志里会打印端口的启停与帧收发情况。'),
                  anchor='below'),
     ]

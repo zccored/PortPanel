@@ -32,6 +32,10 @@ class TutorialPanel(QDialog):
         top = QHBoxLayout()
         top.addWidget(QLabel('📖 使用教程（分章）'))
         top.addStretch()
+        self.btn_all = QPushButton('⚡ 一口气学完')
+        self.btn_all.setToolTip('从第 1 章一路学到最后一章：自动切换每章的演示图纸，一章学完自动接下一章（Esc 可随时退出）')
+        self.btn_all.clicked.connect(self._start_all)
+        top.addWidget(self.btn_all)
         self.btn_prev = QPushButton('◀ 上一章')
         self.btn_prev.clicked.connect(lambda: self.show_chapter(self._idx - 1))
         top.addWidget(self.btn_prev)
@@ -115,6 +119,21 @@ class TutorialPanel(QDialog):
             # 章内标题锚点：跳到对应位置
             self.view.scrollToAnchor(target[1:])
             return
+
+    # ---------- 一口气学完 ----------
+    def _start_all(self):
+        """从第 1 章起按顺序把整套教程跑完（自动切演示图纸、自动接下一章）。"""
+        host = self._host
+        if host is None:
+            self.status.setText('没有主窗口，无法启动')
+            return
+        try:
+            from portpanel.ui.tutorial_chain import start_continuous
+            self.hide()
+            start_continuous(host, panel=self)
+        except Exception as exc:
+            self.show()
+            self.status.setText('一口气学完启动失败：%s' % str(exc)[:80])
 
     # ---------- 逐步指引 ----------
     def _start_guide(self):

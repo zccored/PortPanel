@@ -20,6 +20,9 @@ CHAPTERS = [
     ('04-first-run.md',  '第 4 章 · 第一次执行：轮询参数与日志', 'firstrun'),
     ('05-debug.md',      '第 5 章 · 调试：断点、悬停卡与报文对照', 'debug'),
     ('06-storage.md',    '第 6 章 · 把结果存下来：容器框与数据库框', 'storage'),
+    ('07-full-workflow.md', '第 7 章 · 完整工作流实战：列表→详情→落盘', 'workflow'),
+    ('08-logic-gate.md',    '第 8 章 · 逻辑门：给流程加条件闸门', 'gate'),
+    ('09-industrial.md',    '第 9 章 · Alpha 工业线：Modbus/PROFINET/WebSocket', 'industrial'),
 ]
 
 
@@ -125,6 +128,43 @@ def build_demo(key: str) -> dict | None:
         ], 'connections': [
             {'start_node': 0, 'end_node': 1, 'end_param': 'id'},
         ], 'classes': []}
+
+    if key == 'workflow':
+        return {'version': 1, 'nodes': [
+            _api((60, 120), '/api/items', [_param('page', '1')]),
+            _dp((360, 120), '$.data.items[*].id'),
+            _api((660, 120), '/api/items/{id}', [_param('id', '', 'path', '$.id')]),
+            _dp((960, 120), '$.data.file'),
+            _container((1260, 120), _demo_path('files')),
+        ], 'connections': [
+            {'start_node': 0, 'end_node': 1, 'end_param': 'id'},
+            {'start_node': 1, 'end_node': 2, 'end_param': 'id'},
+            {'start_node': 2, 'end_node': 3, 'end_param': 'id'},
+            {'start_node': 3, 'end_node': 4, 'end_param': 'file'},
+        ], 'classes': []}
+
+    if key == 'gate':
+        return {'version': 1, 'nodes': [
+            _api((60, 120), '/api/items', [_param('page', '1')]),
+            _dp((360, 60), '$.data.ok'),
+            _dp((360, 200), '$.data.ready'),
+            {'type': 'SwitchNode', 'pos_x': 620, 'pos_y': 120,
+             'name': '与门 AND', 'enabled': True, 'mode': 'AND'},
+        ], 'connections': [
+            {'start_node': 1, 'end_node': 3, 'end_param': 'in1'},
+            {'start_node': 2, 'end_node': 3, 'end_param': 'in2'},
+            {'start_node': 0, 'end_node': 3, 'end_param': 'data'},
+        ], 'classes': []}
+
+    if key == 'industrial':
+        return {'version': 1, 'nodes': [
+            {'type': 'PortNode', 'pos_x': 360, 'pos_y': 140,
+             'proto': 'modbus', 'name': 'Modbus TCP 示例',
+             'listen_port': 1502, 'unit': 1, 'forward': '',
+             'map_ranges': [[0, 4]], 'frame_id': '', 'slot_spec': [[1, 1, 4]],
+             'ws_path': '', 'ws_direction': 'both',
+             'inputs': ['in1'], 'outputs': []},
+        ], 'connections': [], 'classes': []}
 
     if key == 'storage':
         return {'version': 1, 'nodes': [
