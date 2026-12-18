@@ -284,22 +284,43 @@ class _Bubble(QFrame):
         self.setFixedHeight(lay.heightForWidth(self._width))
         lay.activate()
 
+    def _xy_for(self, anchor, hole, w, h):
+        if anchor == 'left':
+            return hole.left() - w - BUBBLE_GAP, hole.top()
+        if anchor == 'above':
+            return hole.center().x() - w // 2, hole.top() - h - BUBBLE_GAP
+        if anchor == 'below':
+            return hole.center().x() - w // 2, hole.bottom() + BUBBLE_GAP
+        if anchor == 'center':
+            return hole.center().x() - w // 2, hole.center().y() - h // 2
+        return hole.right() + BUBBLE_GAP, hole.top()
+
     def place(self, hole: QRect, anchor: str, bounds: QRect) -> None:
         w, h = self.width(), self.height()
-        if anchor == 'left':
-            x, y = hole.left() - w - BUBBLE_GAP, hole.top()
-        elif anchor == 'above':
-            x, y = hole.center().x() - w // 2, hole.top() - h - BUBBLE_GAP
-        elif anchor == 'below':
-            x, y = hole.center().x() - w // 2, hole.bottom() + BUBBLE_GAP
-        elif anchor == 'center':
-            x, y = hole.center().x() - w // 2, hole.center().y() - h // 2
-        else:
-            x, y = hole.right() + BUBBLE_GAP, hole.top()
-        # 贴边时钳回窗口内，别让气泡跑出去
-        x = max(bounds.left() + 10, min(x, bounds.right() - w - 10))
-        y = max(bounds.top() + 10, min(y, bounds.bottom() - h - 10))
-        self.move(x, y)
+        # 首选 anchor；如果放上去会挡住被高亮的目标，就翻到对侧；
+        # 还不行就依次试其余方向（底部的目标最常见：气泡放上面，别压在选项卡上）
+        order = [anchor]
+        flip = {'above': 'below', 'below': 'above', 'left': 'right', 'right': 'left'}
+        order.append(flip.get(anchor, anchor))
+        order += [a for a in ('above', 'below', 'left', 'right') if a not in order]
+
+        def _clamped(a):
+            x, y = self._xy_for(a, hole, w, h)
+            # 贴边时钳回窗口内，别让气泡跑出去
+            x = max(bounds.left() + 10, min(x, bounds.right() - w - 10))
+            y = max(bounds.top() + 10, min(y, bounds.bottom() - h - 10))
+            return x, y
+
+        chosen = None
+        for a in order:
+            x, y = _clamped(a)
+            r = QRect(x, y, w, h)
+            if not r.intersects(hole):
+                chosen = (x, y)
+                break
+        if chosen is None:
+            chosen = _clamped(anchor)
+        self.move(*chosen)
 
 
 # ==================== 引擎 ====================

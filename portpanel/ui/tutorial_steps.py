@@ -222,7 +222,8 @@ def _steps_04(dlg) -> List[TourStep]:
                  anchor='above'),
 
         TourStep(key='t04-rich',
-                 target=lambda: getattr(dlg, 'log_tabs', None),
+                 target=lambda: (getattr(dlg, 'log_tabs', None).tabBar()
+                                 if getattr(dlg, 'log_tabs', None) is not None else None),
                  title='点一下「数据处理」选项卡 → 富文本日志',
                  body=('底部的选项卡里第一个就叫 <b>「数据处理」</b>。<br><br>'
                        '当它已经是当前页时，<b>再点它一下</b> → 日志切到<b>富文本</b>：<br>'
