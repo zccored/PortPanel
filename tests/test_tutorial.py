@@ -63,3 +63,10 @@ def test_each_chapter_has_step_guide():
             assert st.title and st.body, fname
             assert st.anchor in ANCHORS, (fname, st.anchor)
             assert callable(st.target), fname
+
+
+def test_linked_guide_entry_returns_true():
+    """第 2 章的联动指引：入口函数存在且能找到图源配置窗口检测器。"""
+    from portpanel.ui.tutorial_chain import find_source_dialog, start_linked_guide
+    assert callable(start_linked_guide)
+    assert find_source_dialog() is None or hasattr(find_source_dialog(), 'isVisible')

@@ -125,16 +125,14 @@ class TutorialPanel(QDialog):
             self.status.setText('没有主窗口，无法启动指引')
             return
         try:
-            from portpanel.ui.tour_layer import GuidedTour
-            from portpanel.ui.tutorial_steps import build_steps
-            steps = build_steps(fname, host)
-            if not steps:
-                self.status.setText('这一章没有逐步指引')
-                return
+            from portpanel.ui.tutorial_chain import start_linked_guide
             self.hide()
-            host._tour = GuidedTour(steps, host)
-            host._tour.start()
+            ok = start_linked_guide(host, fname, panel=self)
+            if not ok:
+                self.show()
+                self.status.setText('这一章没有逐步指引')
         except Exception as exc:
+            self.show()
             self.status.setText('指引启动失败：%s' % str(exc)[:80])
 
     # ---------- 演示图纸 ----------
