@@ -27,6 +27,13 @@ def start_linked_guide(host, chapter_file: str, panel=None) -> bool:
     from portpanel.ui.tour_layer import GuidedTour
     from portpanel.ui.tutorial_steps import build_steps
 
+    # 进章节先放一张「临时演示图纸」：用户把之前的演示删了也不会对着空气讲
+    try:
+        if hasattr(host, '_open_demo_drawing'):
+            host._open_demo_drawing(chapter_file)
+    except Exception:
+        pass
+
     steps = build_steps(chapter_file, host)
     if not steps:
         return False

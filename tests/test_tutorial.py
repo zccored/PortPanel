@@ -70,3 +70,11 @@ def test_linked_guide_entry_returns_true():
     from portpanel.ui.tutorial_chain import find_source_dialog, start_linked_guide
     assert callable(start_linked_guide)
     assert find_source_dialog() is None or hasattr(find_source_dialog(), 'isVisible')
+
+def test_write_demo_goes_to_temp_not_saved_dir():
+    """演示图纸必须写到 temp/tutorial_demos，不能进「已保存流程图」目录。"""
+    path = tut.write_demo('dataflow')
+    assert path, '演示图纸应能生成'
+    from pathlib import Path
+    low = Path(path).as_posix().lower()
+    assert 'tutorial_demos' in low and 'webtree' not in low, path

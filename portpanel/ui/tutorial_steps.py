@@ -144,30 +144,50 @@ def _steps_02(dlg) -> List[TourStep]:
 # ---------------- 第 3 章：数据流动 ----------------
 
 def _steps_03(dlg) -> List[TourStep]:
+    """第 3 章：进章节时已自动打开「演示 · 第3章」临时图纸（3 个节点、2 条连线）。"""
     return [
-        TourStep(key='t03-flow',
+        TourStep(key='t03-demo',
                  target=lambda: getattr(dlg, 'view', None),
-                 title='第 3 章 · 红点出、绿点进',
-                 body=('每个框的右侧<b>红点</b>是输出口，左侧<b>绿点</b>是输入口。<br><br>'
-                       '按住红点拖到绿点，松手后选一个参数名，一根线就连好了。'),
+                 title='先看画布：已经替你放好了 3 个框',
+                 body=('这张<b>临时演示图纸</b>是自动打开的（不会出现在左侧「已保存流程图」里，'
+                       '关掉即消失）。<br><br>'
+                       '从左到右：<br>'
+                       '① <b>API</b> <code>GET /api/items</code> —— 发请求<br>'
+                       '② <b>数据处理</b> <code>$.data.items[*].id</code> —— 取列表里每一项的 id<br>'
+                       '③ <b>API</b> <code>GET /api/items/{id}</code> —— 拿 id 去请求详情<br><br>'
+                       '它们之间已经有两条黄色连线：①→②（参数 id）、②→③（参数 id）。'),
                  anchor='right'),
 
         TourStep(key='t03-dp',
                  target=lambda: getattr(dlg, 'view', None),
-                 title='数据处理框：从返回里取值',
-                 body=('双击「数据处理」框，填「源路径」，例如 '
-                       '<code>$.data.items[*].id</code>：<br><br>'
-                       '· <code>$</code> 是根<br>'
-                       '· <code>items[*]</code> 表示列表里每一项都取'),
+                 title='双击中间的「数据处理」框看路径',
+                 body=('双击画布中间那个灰色框，会弹出它的属性。<br><br>'
+                       '源路径写着 <code>$.data.items[*].id</code>：<br>'
+                       '· <code>$</code> 是响应 JSON 的根<br>'
+                       '· <code>data.items</code> 是列表<br>'
+                       '· <code>[*]</code> 表示「列表里每一项都取一遍」<br>'
+                       '· <code>.id</code> 是要的字段<br><br>'
+                       '你可以把 <code>id</code> 换成接口里真实存在的字段名。看完把窗口关掉。'),
                  anchor='left'),
+
+        TourStep(key='t03-edge',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='连线：红点出、绿点进',
+                 body=('每个框右侧的<b>红点</b>是输出口，左侧的<b>绿点</b>是输入口。<br><br>'
+                       '要自己连一根：按住红点拖到绿点，松手后在弹窗里选参数名。<br>'
+                       '现在这两根线就是「数据处理 → ③号 API 的 id 参数」。'),
+                 anchor='right'),
 
         TourStep(key='t03-replace',
                  target=lambda: getattr(dlg, 'view', None),
-                 title='参数替换：{名字} 与 ${ENV:}',
-                 body=('在同一节点里写 <code>{id}</code> 会被替换成参数 id 的值；<br>'
-                       '写 <code>${ENV:MY_TOKEN}</code> 会取系统环境变量。<br><br>'
-                       '试着把路径写成 <code>/api/items/{id}</code>。'),
-                 anchor='right'),
+                 title='参数替换：{id} 与 ${ENV:变量}',
+                 body=('看右边的 API 框，路径写的是 <code>/api/items/{id}</code>：'
+                       '花括号里的 <code>id</code> 会被同节点里名为 id 的参数值替换。<br><br>'
+                       '需要凭据（Cookie / Token）时，把值写成 '
+                       '<code>${ENV:你的变量名}</code>，运行时从系统环境变量读，'
+                       '图纸里就不会留下明文。<br><br>'
+                       '试试双击右边那个 API 框，把路径改成别的文字再改回来。'),
+                 anchor='left'),
     ]
 
 

@@ -141,8 +141,10 @@ def write_demo(key: str) -> str | None:
     data = build_demo(key)
     if data is None:
         return None
+    # 演示图纸放 temp/tutorial_demos（不是已保存流程图目录），
+    # 所以不会出现在左侧「已保存流程图」列表里，随演示而来、可随意删除。
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out_dir = os.path.join(root, 'data', 'webtree')
+    out_dir = os.path.join(root, 'temp', 'tutorial_demos')
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, '演示_%s.wbt' % key)
     with open(path, 'w', encoding='utf-8') as f:

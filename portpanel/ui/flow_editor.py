@@ -10360,6 +10360,57 @@ class FlowEditorDialog(QDialog):
             return
         self._start_tour()
 
+    def _open_demo_drawing(self, chapter_file):
+        """为某一章打开一张**临时**演示图纸（自动命名，不写进「已保存流程图」）。
+
+        - 图纸写到 temp/tutorial_demos/ 下，所以不会出现在左侧已保存列表；
+        - 新建一个选项卡并加载它；选项卡标记 `_demo=True`，关闭时不问保存；
+        - 重复调用会复用它（已存在同名选项卡则直接切过去并重新加载）。
+        """
+        try:
+            from portpanel import tutorial as _tut
+            fname = os.path.basename(str(chapter_file))
+            key = None
+            for f, title, k in _tut.CHAPTERS:
+                if f == fname:
+                    key = k
+                    break
+            if not key:
+                return None
+            path = _tut.write_demo(key)
+            if not path:
+                return None
+            # 已在演示页里 → 直接切过去
+            for i, tb in enumerate(self._tabs):
+                if tb.get('_demo') and tb.get('file') == path:
+                    self._activate_tab(i)
+                    self._load_flow_from(path)
+                    tb['_dirty'] = False
+                    return tb
+            name = '演示 · 第%s章' % fname[:2].lstrip('0')
+            if not any(f == fname for f, _t, _k in _tut.CHAPTERS):
+                name = '演示图纸'
+            tab = self._new_tab(name=name, filepath=path)
+            if tab is None:
+                return None
+            self._load_flow_from(path)
+            tab['_demo'] = True
+            tab['_dirty'] = False
+            # _load_flow_from 会把页签改成文件名，这里改回人类可读的演示名
+            tab['name'] = name
+            try:
+                self.tab_bar.setTabText(self._active_tab, name)
+                self.tab_bar.set_tab_dirty(self._active_tab, False)
+            except Exception:
+                pass
+            return tab
+        except Exception as exc:
+            try:
+                self.api_log_text.append('  ⚠ 演示图纸打开失败：%s' % str(exc)[:80])
+            except Exception:
+                pass
+            return None
+
     def _open_tutorial(self):
         """打开分章教程面板（左侧章节、右侧 Markdown 正文、可加载演示图纸）。"""
         try:
@@ -17777,6 +17828,9 @@ class FlowEditorDialog(QDialog):
         if idx < 0 or idx >= len(self._tabs):
             return
         tab = self._tabs[idx]
+        # 演示图纸是临时的：关掉就走，不问保存
+        if tab.get('_demo'):
+            tab['_dirty'] = False
         # 无更改 → 不弹保存提示直接关闭；有更改 → 询问是否保存
         if tab.get('_dirty', False):
             reply = QMessageBox.question(

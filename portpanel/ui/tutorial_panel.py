@@ -140,16 +140,15 @@ class TutorialPanel(QDialog):
         fname, title, key = tut.CHAPTERS[self._idx]
         if not key:
             return
-        path = tut.write_demo(key)
-        if not path:
-            QMessageBox.information(self, '教程', '这一章没有演示图纸。')
-            return
         host = self._host
-        if host is None or not hasattr(host, '_load_flow_from'):
+        if host is None or not hasattr(host, '_open_demo_drawing'):
             self.status.setText('没有画布可加载（请在主窗口里打开本面板）')
             return
         try:
-            host._load_flow_from(path)
-            self.status.setText('已加载演示图纸：%s' % path)
+            tab = host._open_demo_drawing(fname)
+            if tab is None:
+                self.status.setText('这一章没有演示图纸')
+            else:
+                self.status.setText('已打开临时演示图纸「%s」（不会进入已保存流程图）' % tab.get('name'))
         except Exception as exc:
             self.status.setText('加载失败：%s' % str(exc)[:80])
