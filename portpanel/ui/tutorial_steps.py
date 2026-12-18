@@ -220,8 +220,33 @@ def _steps_04(dlg) -> List[TourStep]:
                        '🔄 数组值 = 逐项轮询 · ⏭ 跳过 = 空值 · '
                        '📦 已存 = 落盘成功 · ⏸ 跳过存盘 = 会写原因'),
                  anchor='above'),
+
+        TourStep(key='t04-rich',
+                 target=lambda: getattr(dlg, 'log_tabs', None),
+                 title='点一下「数据处理」选项卡 → 富文本日志',
+                 body=('底部的选项卡里第一个就叫 <b>「数据处理」</b>。<br><br>'
+                       '当它已经是当前页时，<b>再点它一下</b> → 日志切到<b>富文本</b>：<br>'
+                       '· JSON 带颜色、键和值分开着色、缩进对齐，一眼看出结构<br>'
+                       '· 富文本开启时，这个选项卡的边框会变<b>绿色</b><br>'
+                       '· 再点一下 → 切回纯文本<br><br>'
+                       '（数据没变，只是同一条日志换了个更好看的显示方式）'),
+                 anchor='above',
+                 prepare=lambda: _click_log_tab_if_needed(dlg),
+                 done=lambda: bool(getattr(dlg, '_log_rich_mode', False)),
+                 hint='点一下底部「数据处理」选项卡，变富文本后会自动继续'),
     ]
 
+
+
+
+def _click_log_tab_if_needed(dlg):
+    """进入这一步时如果「数据处理」不是当前页，先帮用户切过去（点一下就进入下一步）。"""
+    try:
+        lt = getattr(dlg, 'log_tabs', None)
+        if lt is not None and lt.currentIndex() != 0:
+            lt.setCurrentIndex(0)
+    except Exception:
+        pass
 
 # ---------------- 第 5 章：调试 ----------------
 
