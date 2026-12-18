@@ -160,14 +160,16 @@ def _steps_03(dlg) -> List[TourStep]:
 
         TourStep(key='t03-dp',
                  target=lambda: getattr(dlg, 'view', None),
-                 title='双击中间的「数据处理」框看路径',
-                 body=('双击画布中间那个灰色框，会弹出它的属性。<br><br>'
-                       '源路径写着 <code>$.data.items[*].id</code>：<br>'
+                 title='把鼠标停在中间的「数据处理」框上',
+                 body=('数据处理框<b>不能双击打开</b>——它的信息在<b>悬停说明卡</b>里：'
+                       '鼠标停在框上不动，会看到「路径: <code>$.data.items[*].id</code>」'
+                       '和「处理后: …」。<br><br>'
+                       '这条路径的含义：<br>'
                        '· <code>$</code> 是响应 JSON 的根<br>'
                        '· <code>data.items</code> 是列表<br>'
                        '· <code>[*]</code> 表示「列表里每一项都取一遍」<br>'
                        '· <code>.id</code> 是要的字段<br><br>'
-                       '你可以把 <code>id</code> 换成接口里真实存在的字段名。看完把窗口关掉。'),
+                       '想换字段：删掉这个框，再从上游返回里把新字段拖出来即可（会自动生成新的）。'),
                  anchor='left'),
 
         TourStep(key='t03-edge',
@@ -186,7 +188,7 @@ def _steps_03(dlg) -> List[TourStep]:
                        '需要凭据（Cookie / Token）时，把值写成 '
                        '<code>${ENV:你的变量名}</code>，运行时从系统环境变量读，'
                        '图纸里就不会留下明文。<br><br>'
-                       '试试双击右边那个 API 框，把路径改成别的文字再改回来。'),
+                       '把鼠标停在右边那个 API 框上，悬停卡会显示它当前的路径和参数值。'),
                  anchor='left'),
     ]
 
@@ -264,7 +266,7 @@ def _steps_06(dlg) -> List[TourStep]:
         TourStep(key='t06-container',
                  target=lambda: getattr(dlg, 'btn_add_container', None),
                  title='第 6 章 · 容器框：文件存到哪',
-                 body=('点 <b>📦 容器框</b> 放一个容器，双击填<b>存储路径</b>。<br>'
+                 body=('点 <b>📦 容器框</b> 放一个容器，再点框上的 <b>「选择存储路径」</b> 按钮选目录。<br>'
                        '把上游的输出连到容器的 <b>file</b> 输入点，文件就会落盘。<br><br>'
                        '文件按内容哈希命名，同样内容不会存两份。'),
                  anchor='below'),
@@ -281,7 +283,7 @@ def _steps_06(dlg) -> List[TourStep]:
         TourStep(key='t06-db',
                  target=lambda: getattr(dlg, 'btn_add_db', None),
                  title='数据库框：记「处理过哪些」',
-                 body=('点 <b>🗄️ 数据库框</b>，填一个 .csv 路径；<br>'
+                 body=('点 <b>🗄️ 数据库框</b>，会先让你选一个 .csv（可新建），选完节点就出现；<br>'
                        '写入模式 upsert + 主键列（如 id）＝ 有则更新、无则新增。<br><br>'
                        '<b>双击数据库框</b>会用系统默认程序打开它。'),
                  anchor='below'),
