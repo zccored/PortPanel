@@ -150,11 +150,7 @@ def build_demo(key: str) -> dict | None:
             _dp((360, 200), '$.data.ready'),
             {'type': 'SwitchNode', 'pos_x': 620, 'pos_y': 120,
              'name': '与门 AND', 'enabled': True, 'mode': 'AND'},
-        ], 'connections': [
-            {'start_node': 1, 'end_node': 3, 'end_param': 'in1'},
-            {'start_node': 2, 'end_node': 3, 'end_param': 'in2'},
-            {'start_node': 0, 'end_node': 3, 'end_param': 'data'},
-        ], 'classes': []}
+        ], 'connections': [], 'classes': []}
 
     if key == 'industrial':
         return {'version': 1, 'nodes': [

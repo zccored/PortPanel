@@ -105,3 +105,12 @@ def test_nine_chapters_and_continuous():
     assert ind['nodes'][0]['type'] == 'PortNode'
     gate = tut.build_demo('gate')
     assert any(n.get('type') == 'SwitchNode' for n in gate['nodes'])
+
+
+def test_gate_demo_starts_without_wires():
+    """第 8 章演示故意不预连线：用户要跟着指引自己把 in1/in2/data 画出来。"""
+    g = tut.build_demo('gate')
+    assert g['connections'] == []
+    assert any(n.get('type') == 'SwitchNode' for n in g['nodes'])
+    paths = {n.get('source_path') for n in g['nodes'] if n.get('source_path')}
+    assert {'$.data.ok', '$.data.ready'} <= paths

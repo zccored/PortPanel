@@ -366,34 +366,92 @@ def _steps_07(dlg) -> List[TourStep]:
 
 # ---------------- 第 8 章：逻辑门 ----------------
 
+def _switch_in_gate(dlg):
+    """画布上的逻辑门节点（第 8 章演示里只有一个）。"""
+    for n in getattr(getattr(dlg, 'scene', None), 'nodes', []):
+        if type(n).__name__ == 'SwitchNode':
+            return n
+    return None
+
+
+def _gate_connected(dlg, param, source_path=None):
+    """判断：逻辑门的某个输入（in1 / in2 / data）是否已连上指定来源。"""
+    sw = _switch_in_gate(dlg)
+    if sw is None:
+        return False
+    for c in getattr(getattr(dlg, 'scene', None), 'connections', []):
+        if getattr(c, 'end_obj', None) is not sw:
+            continue
+        if getattr(c, 'end_param', '') != param:
+            continue
+        if source_path is None:
+            return True
+        if getattr(c.start_obj, 'source_path', '') == source_path:
+            return True
+    return False
+
+
 def _steps_08(dlg) -> List[TourStep]:
+    """第 8 章：不预先连线 —— 指引带着用户把三根线画出来，画对才进下一步。"""
     return [
-        TourStep(key='t08-ports',
+        TourStep(key='t08-layout',
                  target=lambda: getattr(dlg, 'view', None),
-                 title='第 8 章 · 逻辑门的 5 个端口',
-                 body=('画布上的绿色框就是<b>与门（AND）</b>：<br>'
-                       '· 左侧写入口：<code>in1</code>、<code>in2</code>（只认 true / false）<br>'
-                       '· 左侧还有 <code>data</code>（要放行的数据）<br>'
-                       '· 右侧输出：<code>OUT</code>（条件是否成立）、<code>data</code>（原样透传）<br><br>'
-                       '鼠标停在门上，悬停卡会列出这些端口。'),
+                 title='第 8 章 · 先认清这 4 个框',
+                 body=('画布上已经放好了、但<b>还没连线</b>：<br>'
+                       '· 左下 <b>API</b>（提供数据）<br>'
+                       '· 上方 <b>数据处理</b> <code>$.data.ok</code> → 接门的 <b>in1</b><br>'
+                       '· 下方 <b>数据处理</b> <code>$.data.ready</code> → 接门的 <b>in2</b><br>'
+                       '· 右边绿色框 = <b>与门 AND</b>，左侧有 in1 / in2 / data 三个输入点<br><br>'
+                       '接下来我们一根线一根线地连。'),
                  anchor='right'),
 
-        TourStep(key='t08-add',
-                 target=lambda: getattr(dlg, 'btn_add_switch', None),
-                 title='加门 / 换门：工具栏「🔀 开关」',
-                 body=('点 <b>🔀 开关</b> 会弹出三选一：<br>'
-                       '· <b>与门 AND</b>：in1 且 in2 都为 true 才放行<br>'
-                       '· <b>非门 NOT</b>：in1 为 false 时放行<br>'
-                       '· <b>异或门 XOR</b>：in1、in2 一真一假才放行'),
-                 anchor='below'),
-
-        TourStep(key='t08-rule',
+        TourStep(key='t08-wire-in1',
                  target=lambda: getattr(dlg, 'view', None),
-                 title='缺值会「等」，不会拿旧值乱跑',
-                 body=('门的输入必须正好是字符串 <code>true</code> / <code>false</code>；<br>'
-                       '没连、为空、别的文字 → 门停在「等待」，下游不会执行。<br><br>'
-                       '要放行的数据接 <code>data</code>；下游只看条件时接 <code>OUT</code>。'),
-                 anchor='left'),
+                 title='画第一根线：把 in1 接上',
+                 body=('1. 找到<b>上方</b>那个 <b>数据处理</b> 框（<code>$.data.ok</code>）<br>'
+                       '2. 按住它右侧的<b>红点</b>（输出口），拖到<b>与门</b>左侧的<b>绿点</b>上松手<br>'
+                       '3. 弹出的参数选择里选 <b>in1</b>'),
+                 anchor='left',
+                 done=lambda: _gate_connected(dlg, 'in1', '$.data.ok'),
+                 hint='把上方数据处理框的红点拖到门的 in1 上，连对会自动继续'),
+
+        TourStep(key='t08-wire-in2',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='画第二根线：把 in2 接上',
+                 body=('同样地，把<b>下方</b>那个 <b>数据处理</b> 框（<code>$.data.ready</code>）<br>'
+                       '的红点拖到与门的 <b>in2</b> 上。'),
+                 anchor='left',
+                 done=lambda: _gate_connected(dlg, 'in2', '$.data.ready'),
+                 hint='把下方数据处理框的红点拖到门的 in2 上'),
+
+        TourStep(key='t08-wire-data',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='画第三根线：把要放行的数据接到 data',
+                 body=('把左下角 <b>API</b> 框的红点拖到与门的 <b>data</b> 上。<br><br>'
+                       '这根线是「条件成立时要放行的那份数据」。'),
+                 anchor='left',
+                 done=lambda: _gate_connected(dlg, 'data'),
+                 hint='把 API 框的红点拖到门的 data 上'),
+
+        TourStep(key='t08-ports',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='连好了！再看右边的两个输出',
+                 body=('现在三根线都在了：in1、in2 是条件，data 是数据。<br><br>'
+                       '门右侧有两个输出：<br>'
+                       '· <b>OUT</b> → 条件是否成立（true / false）<br>'
+                       '· <b>data</b> → 原样透传的数据<br><br>'
+                       '下游想「只在条件成立时执行」→ 从 <b>OUT</b> 接；只是要数据 → 从 <b>data</b> 接。'),
+                 anchor='right'),
+
+        TourStep(key='t08-modes',
+                 target=lambda: getattr(dlg, 'btn_add_switch', None),
+                 title='三种门：工具栏「🔀 开关」',
+                 body=('· <b>与门 AND</b>：in1 且 in2 都为 true 才放行<br>'
+                       '· <b>非门 NOT</b>：in1 为 false 时放行<br>'
+                       '· <b>异或门 XOR</b>：一真一假才放行<br><br>'
+                       '输入只认字符串 <code>true</code> / <code>false</code>；'
+                       '缺值 / 空值 → 门会<b>等</b>，不会拿旧值乱跑。'),
+                 anchor='below'),
     ]
 
 
