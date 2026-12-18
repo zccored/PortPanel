@@ -8101,6 +8101,7 @@ class NodeView(QGraphicsView):
         self.setViewportUpdateMode(QGraphicsView.BoundingRectViewportUpdate)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setAcceptDrops(True)
+        self._drag_entered_ok = False   # 见 dragEnterEvent/dragLeaveEvent：抑制 Qt 的控制台告警
         self._connecting = False
         self._panning = False
         self._pan_start = None
@@ -8431,6 +8432,26 @@ class NodeView(QGraphicsView):
             if type(item).__name__ in ('PortNode', 'SwitchNode'):
                 return True
         return False
+
+    # ---------- 拖放：只在真正接受过 dragEnter 时才把 leave 交给 QGraphicsView ----------
+    def dragEnterEvent(self, event):
+        """转给场景；记下「这次 dragEnter 有没有被接受」。
+
+        Qt 的 QGraphicsView::dragLeaveEvent 在没接受过 dragEnter 时会打印
+        `QGraphicsView::dragLeaveEvent: drag leave received before drag enter`。
+        拖着外部文字/文件从画布上掠过就会刷这条告警（什么也没坏，纯噪音）。
+        """
+        super().dragEnterEvent(event)
+        self._drag_entered_ok = bool(event.isAccepted())
+        if not self._drag_entered_ok:
+            event.ignore()
+
+    def dragLeaveEvent(self, event):
+        if getattr(self, '_drag_entered_ok', False):
+            super().dragLeaveEvent(event)
+        else:
+            event.accept()          # 没进入过：自己吃掉，不往 QGraphicsView 传
+        self._drag_entered_ok = False
 
     def mousePressEvent(self, event):
         self._stop_edge_scroll()   # 任何一次新按下都终止上轮的边缘滚动
