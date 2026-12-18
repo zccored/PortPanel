@@ -312,14 +312,20 @@ class _Bubble(QFrame):
             return x, y
 
         chosen = None
+        best = None
         for a in order:
             x, y = _clamped(a)
             r = QRect(x, y, w, h)
-            if not r.intersects(hole):
+            inter = r.intersected(hole)
+            area = inter.width() * inter.height() if not inter.isEmpty() else 0
+            if area == 0:
                 chosen = (x, y)
                 break
+            if best is None or area < best[0]:
+                best = (area, (x, y))
         if chosen is None:
-            chosen = _clamped(anchor)
+            # 目标太大（比如整块画布）时怎么放都会压住一点 → 选压住面积最小的
+            chosen = best[1] if best else _clamped(anchor)
         self.move(*chosen)
 
 

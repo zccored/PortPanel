@@ -268,10 +268,11 @@ def _steps_drag(dlg) -> List[TourStep]:
                  hint='点「输出」选项卡，点 ▸ 展开一个节点后自动继续'),
 
         TourStep(key='t04-drag',
-                 target=lambda: getattr(dlg, 'view', None),
+                 target=lambda: (_drag_trees(dlg)[0] if _drag_trees(dlg)
+                                 else getattr(dlg, 'view', None)),
                  title='把子节点拖到 API 的「参数输入框」上',
-                 body=('从树里按住一个子节点（例如 <code>title</code>），'
-                       '拖到左侧 API 节点的<b>参数输入框</b>上松手。<br><br>'
+                 body=('高亮的就是刚才那棵<b>输出树</b>：从里面按住一个子节点'
+                       '（例如 <code>title</code>），拖到左侧 API 节点的<b>参数输入框</b>上松手。<br><br>'
                        '会发生什么：<br>'
                        '· 参数框里显示成那条路径（如 <code>$.title</code>）<br>'
                        '· 如果这个参数原来连着线，会在中间自动插入一个<b>数据处理</b>框<br>'

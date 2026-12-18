@@ -51,3 +51,17 @@ def test_bubble_side_anchor_flips_when_blocked(app):
     b.place(hole, 'left', bounds)
     assert not b.geometry().intersects(hole), b.geometry()
     win.close()
+
+
+def test_bubble_min_overlap_when_no_side_fits(app):
+    """四周都放不下（目标很大）→ 选压住面积最小的位置，bubble 仍不出界。"""
+    win, b = _bubble(app)
+    bounds = QRect(0, 0, 1000, 700)
+    hole = QRect(250, 150, 500, 400)
+    b.place(hole, 'right', bounds)
+    r = b.geometry()
+    inter = r.intersected(hole)
+    overlap = inter.width() * inter.height() if not inter.isEmpty() else 0
+    assert overlap < b.width() * b.height() * 0.5, (overlap, r)
+    assert bounds.contains(r)
+    win.close()
