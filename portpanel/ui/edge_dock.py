@@ -38,6 +38,7 @@ class EdgeDock(QObject):
     SNAP_PX = 24       # 距边缘多少像素内算“贴边”
     HIDE_DELAY = 650   # 鼠标离开后多久自动隐藏（毫秒）
     SENSE_PX = 6       # 指针距屏幕边缘多少像素算“贴边”（触发滑出）
+    EDGE_HIDE_DELAY = 180   # 面板展开时指针贴在屏幕上：停留多久后收起（毫秒）
     POLL_MS = 70       # 指针轮询间隔（毫秒）；比动画帧率低，几乎不占 CPU
     DURATION = 240     # 动画时长（毫秒）；170ms 时每帧要跳 100px，看着是一顿一顿的
     FRAME_MS = 16      # 动画步进（≈60fps）
@@ -63,6 +64,12 @@ class EdgeDock(QObject):
         self._poll.setInterval(self.POLL_MS)
         self._poll.timeout.connect(self._poll_tick)
         self._poll_enabled = True
+        # 指针贴边收起：面板刚滑出时必须先离开边缘区一次，才允许“贴边→收起”，
+        # 否则滑出的那一刻指针还在边上，会立刻又缩回去（来回抖）。
+        self._edge_armed = False
+        self._edge_timer = QTimer(self)
+        self._edge_timer.setSingleShot(True)
+        self._edge_timer.timeout.connect(self._on_edge_still)
 
     # ---------- 安装 ----------
     def attach(self):
@@ -122,14 +129,37 @@ class EdgeDock(QObject):
         if self._near_edge(pos):
             self._timer.stop()
             if self.hidden:
+                self._edge_armed = False
                 self.slide_in()
+            elif (self._edge_armed and not self._anim_running()
+                    and not self._edge_timer.isActive()):
+                # 指针已贴到屏幕边缘（面板展开状态）→ 停一小会儿就收起
+                self._edge_timer.start(self.EDGE_HIDE_DELAY)
             return
         if inside:
             self._timer.stop()
+            # 指针回到了面板内部 → 解除“待收起”并允许下次贴边触发收起
+            self._edge_timer.stop()
+            self._edge_armed = True
             return
+        self._edge_timer.stop()
+        if not inside:
+            self._edge_armed = True      # 指针离开边缘区了，下次贴边即可触发收起
         # 既没贴边也不在面板上 → 延时收起（正在动画时不打断）
         if not self.hidden and not self._timer.isActive() and not self._anim_running():
             self._timer.start(self.HIDE_DELAY)
+
+    def _on_edge_still(self):
+        """指针贴着屏幕边缘停够 EDGE_HIDE_DELAY → 面板自动缩回（收起）。"""
+        if not self.side or not self.w.isVisible() or self.hidden:
+            return
+        try:
+            pos = self._pointer()
+        except Exception:
+            return
+        if self._near_edge(pos) and not self._anim_running():
+            self._edge_armed = False
+            self.slide_out()
 
     def _anim_running(self) -> bool:
         try:
@@ -172,6 +202,8 @@ class EdgeDock(QObject):
             side = 'bottom'
         self.side = side
         self._timer.stop()
+        self._edge_timer.stop()
+        self._edge_armed = False
         if side:
             self.slide_out()
             if self._poll_enabled:
@@ -252,6 +284,8 @@ class EdgeDock(QObject):
         if not self.side or not self.w.isVisible():
             return
         self.hidden = True
+        self._edge_timer.stop()
+        self._edge_armed = False
         self._animate(self._hidden_pos())
 
     def slide_in(self):
@@ -259,6 +293,7 @@ class EdgeDock(QObject):
         if not self.side:
             return
         self.hidden = False
+        self._edge_armed = False
         self._animate(self._shown_pos())
 
     def undock(self):
@@ -270,3 +305,8 @@ class EdgeDock(QObject):
             pass
         self.side = None
         self.hidden = False
+        self._edge_armed = False
+        try:
+            self._edge_timer.stop()
+        except Exception:
+            pass
