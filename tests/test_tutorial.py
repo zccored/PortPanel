@@ -78,3 +78,16 @@ def test_write_demo_goes_to_temp_not_saved_dir():
     from pathlib import Path
     low = Path(path).as_posix().lower()
     assert 'tutorial_demos' in low and 'webtree' not in low, path
+
+
+def test_storage_demo_creates_csv_and_dir():
+    """第 6 章演示：CSV 节点指向的 seen.csv 必须预先建好（否则加载时被当失效节点移除并告警）。"""
+    path = tut.write_demo('storage')
+    d = tut.build_demo('storage')
+    csv_nodes = [n for n in d['nodes'] if n.get('type') == 'CsvDataNode']
+    assert csv_nodes, '存储演示应含 CSV 节点'
+    for n in csv_nodes:
+        assert os.path.exists(n['file_path']), n['file_path']
+        from pathlib import Path
+        assert 'tutorial_demos' in Path(n['file_path']).as_posix().lower()
+    assert os.path.exists(path)

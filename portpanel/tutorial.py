@@ -77,8 +77,13 @@ def _csv(pos, path):
             'ingest_mode': 'upsert', 'key_column': 'id'}
 
 
+def _demo_dir() -> str:
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(root, 'temp', 'tutorial_demos')
+
+
 def _demo_path(name: str) -> str:
-    return os.path.join(os.path.expanduser('~'), 'Downloads', 'portpanel_demo', name)
+    return os.path.join(_demo_dir(), name)
 
 
 def build_demo(key: str) -> dict | None:
@@ -147,6 +152,15 @@ def write_demo(key: str) -> str | None:
     out_dir = os.path.join(root, 'temp', 'tutorial_demos')
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, '演示_%s.wbt' % key)
+    if key == 'storage':
+        # 演示里的数据库框指向 seen.csv：CSV 节点加载时要求文件已存在，
+        # 否则会被当成「失效元素」删掉并弹告警 → 这里先把目录和表头建好。
+        os.makedirs(out_dir, exist_ok=True)
+        csv_path = os.path.join(out_dir, 'seen.csv')
+        if not os.path.exists(csv_path):
+            with open(csv_path, 'w', encoding='utf-8') as f:
+                f.write('id,title\n')
+        os.makedirs(os.path.join(out_dir, 'files'), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     return path
