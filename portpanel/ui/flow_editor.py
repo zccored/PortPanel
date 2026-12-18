@@ -12368,7 +12368,10 @@ class FlowEditorDialog(QDialog):
         for node in self.scene.nodes:
             if isinstance(node, APINode):
                 rj = getattr(node, 'result_json', None)
-                if rj is None:
+                # 空结果（None / '' / [] / {}）不算历史：图纸里 result_json 默认是 ''，
+                # 以前只判 `is None` → 任何还没跑过的图纸打开都会多出一个空的
+                # 「历史记录（上次保存）」块，看起来像历史记录串到别的图纸里。
+                if rj is None or rj == '' or rj == [] or rj == {}:
                     continue
                 method = (getattr(node, 'method', '') or 'GET').upper()
                 path = getattr(node, 'url_path', '/') or '/'
@@ -12398,7 +12401,7 @@ class FlowEditorDialog(QDialog):
             elif isinstance(node, DataProcessNode):
                 pd = getattr(node, 'processed_data', None)
                 sd = getattr(node, 'source_data', '')
-                if pd is not None or sd:
+                if (pd not in (None, '')) or sd:
                     self.api_log_text.append(
                         f"🔧 [历史记录] 数据处理: 源数据={str(sd)[:80]!r} → "
                         f"结果={str(pd)[:120]!r}"
