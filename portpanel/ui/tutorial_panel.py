@@ -62,6 +62,11 @@ class TutorialPanel(QDialog):
         bl.addWidget(self.view, 1)
 
         bar = QHBoxLayout()
+        self.btn_guide = QPushButton('🧭 开始本章逐步指引')
+        self.btn_guide.setToolTip('高亮遮罩 + 气泡，一步步教这一章的操作（Esc 退出）')
+        self.btn_guide.clicked.connect(self._start_guide)
+        bar.addWidget(self.btn_guide)
+
         self.btn_demo = QPushButton('▶ 加载本章演示图纸')
         self.btn_demo.setToolTip('在画布上生成一张可运行的演示图纸（指向上游占位接口）')
         self.btn_demo.clicked.connect(self._load_demo)
@@ -110,6 +115,27 @@ class TutorialPanel(QDialog):
             # 章内标题锚点：跳到对应位置
             self.view.scrollToAnchor(target[1:])
             return
+
+    # ---------- 逐步指引 ----------
+    def _start_guide(self):
+        """启动本章的 GuidedTour 逐步指引（隐藏本面板，结束后可再打开）。"""
+        fname, title, _key = tut.CHAPTERS[self._idx]
+        host = self._host
+        if host is None:
+            self.status.setText('没有主窗口，无法启动指引')
+            return
+        try:
+            from portpanel.ui.tour_layer import GuidedTour
+            from portpanel.ui.tutorial_steps import build_steps
+            steps = build_steps(fname, host)
+            if not steps:
+                self.status.setText('这一章没有逐步指引')
+                return
+            self.hide()
+            host._tour = GuidedTour(steps, host)
+            host._tour.start()
+        except Exception as exc:
+            self.status.setText('指引启动失败：%s' % str(exc)[:80])
 
     # ---------- 演示图纸 ----------
     def _load_demo(self):

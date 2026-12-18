@@ -48,3 +48,18 @@ def test_demo_paths_point_to_example_domain():
     d = tut.build_demo('api')
     ref = d['nodes'][0]['api_ref']
     assert ref['base_url'].startswith('https://example.com')
+
+
+def test_each_chapter_has_step_guide():
+    """每章都要有逐步指引（TourStep 列表），且必填字段齐全。"""
+    from portpanel.ui.tutorial_steps import build_steps
+    from portpanel.ui.tour_layer import ANCHORS
+    class _Dummy:
+        pass
+    for fname, _title, key in tut.CHAPTERS:
+        steps = build_steps(fname, _Dummy())
+        assert len(steps) >= 3, fname
+        for st in steps:
+            assert st.title and st.body, fname
+            assert st.anchor in ANCHORS, (fname, st.anchor)
+            assert callable(st.target), fname
