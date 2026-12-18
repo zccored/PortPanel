@@ -1,0 +1,150 @@
+# -*- coding: utf-8 -*-
+"""分章教程：章节清单 + 每章的演示图纸（在内存里生成，不使用任何外部数据）。
+
+章节正文是 `docs/tutorial/*.md`（随仓库分发，纯文本、可离线阅读）。
+演示图纸由 `build_demo(key)` 现拼：指向 example.com 的占位接口，
+不含任何真实站点地址、凭据或私人数据。
+"""
+from __future__ import annotations
+
+import json
+import os
+
+__all__ = ['CHAPTERS', 'load_chapter', 'build_demo']
+
+# (文件名, 显示标题, 演示 key 或 None)
+CHAPTERS = [
+    ('01-start.md',      '第 1 章 · 认识端口画板与第一张图纸', 'start'),
+    ('02-api-node.md',   '第 2 章 · 找到接口，并把 API 框配好', 'api'),
+    ('03-data-flow.md',  '第 3 章 · 让数据流动：数据处理与参数替换', 'dataflow'),
+    ('04-first-run.md',  '第 4 章 · 第一次执行：轮询参数与日志', 'firstrun'),
+    ('05-debug.md',      '第 5 章 · 调试：断点、悬停卡与报文对照', 'debug'),
+    ('06-storage.md',    '第 6 章 · 把结果存下来：容器框与数据库框', 'storage'),
+]
+
+
+def _tutorial_dir() -> str:
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(root, 'docs', 'tutorial')
+
+
+def load_chapter(filename: str) -> str:
+    """读取某一章 markdown 正文；文件不存在时返回一句提示而不是抛异常。"""
+    path = os.path.join(_tutorial_dir(), filename)
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except Exception:
+        return '# 找不到这一章\n\n`%s` 不存在，请确认 docs/tutorial/ 是否完整。' % filename
+
+
+# ---------------- 演示图纸 ----------------
+
+def _api(pos=(80, 80), path='/api/items', params=None, base='https://example.com'):
+    return {
+        'type': 'APINode', 'pos_x': pos[0], 'pos_y': pos[1],
+        'method': 'GET', 'url_path': path,
+        'params': list(params or []),
+        'headers': {}, 'result_json': '', 'concat_widgets': [],
+        'body': '', 'body_kind': 'none',
+        'api_ref': {'name': '示例接口', 'base_url': base, 'endpoints': []},
+    }
+
+
+def _param(name, value='', loc='query', source=''):
+    return {'name': name, 'type': 'string', 'value': value, 'note': '',
+            'location': loc, 'source_path': source}
+
+
+def _dp(pos, source_path):
+    return {'type': 'DataProcessNode', 'pos_x': pos[0], 'pos_y': pos[1],
+            'regex': '', 'replacement': '$1', 'source_data': '',
+            'processed_data': '', 'source_path': source_path,
+            'csv_source_file': '', 'csv_source_header': '', 'key_by': ''}
+
+
+def _container(pos, path):
+    return {'type': 'ContainerNode', 'pos_x': pos[0], 'pos_y': pos[1],
+            'storage_path': path, 'stored_bytes': 0, 'total_files': 0,
+            'rule_enabled': False, 'rule_creation_path': '',
+            'rule_time_enabled': False, 'rule_time_format': '%Y-%m-%d',
+            'rule_parts': [], 'rule_part_counter': 0}
+
+
+def _csv(pos, path):
+    return {'type': 'CsvDataNode', 'pos_x': pos[0], 'pos_y': pos[1],
+            'file_path': path, 'current_row': 0, 'start_row': 0,
+            'ingest_mode': 'upsert', 'key_column': 'id'}
+
+
+def _demo_path(name: str) -> str:
+    return os.path.join(os.path.expanduser('~'), 'Downloads', 'portpanel_demo', name)
+
+
+def build_demo(key: str) -> dict | None:
+    """按章节 key 现拼一张演示图纸；未知 key 返回 None。"""
+    if key == 'start':
+        return {'version': 1, 'nodes': [
+            _api((120, 140), '/api/items', [_param('page', '1')]),
+            _dp((420, 140), '$.data.items[*].id'),
+        ], 'connections': [], 'classes': []}
+
+    if key == 'api':
+        return {'version': 1, 'nodes': [
+            _api((120, 160), '/api/items',
+                 [_param('page', '1', 'query'), _param('size', '20', 'query')]),
+        ], 'connections': [], 'classes': []}
+
+    if key == 'dataflow':
+        return {'version': 1, 'nodes': [
+            _api((80, 120), '/api/items', [_param('page', '1')]),
+            _dp((420, 120), '$.data.items[*].id'),
+            _api((760, 120), '/api/items/{id}', [_param('id', '', 'path', '$.id')]),
+        ], 'connections': [
+            {'start_node': 0, 'end_node': 1, 'end_param': 'id'},
+            {'start_node': 1, 'end_node': 2, 'end_param': 'id'},
+        ], 'classes': []}
+
+    if key == 'firstrun':
+        return {'version': 1, 'nodes': [
+            _api((80, 120), '/api/items', [_param('page', '1')]),
+            _dp((420, 120), '$.data.items[*].id'),
+        ], 'connections': [
+            {'start_node': 0, 'end_node': 1, 'end_param': 'id'},
+        ], 'classes': []}
+
+    if key == 'debug':
+        return {'version': 1, 'nodes': [
+            _api((80, 120), '/api/items', [_param('page', '1')]),
+            _dp((420, 120), '$.data.items[*].id'),
+        ], 'connections': [
+            {'start_node': 0, 'end_node': 1, 'end_param': 'id'},
+        ], 'classes': []}
+
+    if key == 'storage':
+        return {'version': 1, 'nodes': [
+            _api((80, 120), '/api/items', [_param('page', '1')]),
+            _dp((420, 120), '$.data.items[*].id'),
+            _container((760, 60), _demo_path('files')),
+            _csv((760, 300), _demo_path('seen.csv')),
+        ], 'connections': [
+            {'start_node': 0, 'end_node': 1, 'end_param': 'id'},
+            {'start_node': 1, 'end_node': 2, 'end_param': 'file'},
+            {'start_node': 1, 'end_node': 3, 'end_param': 'id'},
+        ], 'classes': []}
+
+    return None
+
+
+def write_demo(key: str) -> str | None:
+    """把演示图纸写到临时文件并返回路径（供画布加载）。"""
+    data = build_demo(key)
+    if data is None:
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out_dir = os.path.join(root, 'data', 'webtree')
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, '演示_%s.wbt' % key)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    return path

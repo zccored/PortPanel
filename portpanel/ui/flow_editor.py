@@ -10360,6 +10360,17 @@ class FlowEditorDialog(QDialog):
             return
         self._start_tour()
 
+    def _open_tutorial(self):
+        """打开分章教程面板（左侧章节、右侧 Markdown 正文、可加载演示图纸）。"""
+        try:
+            from portpanel.ui.tutorial_panel import TutorialPanel
+            if getattr(self, '_tutorial_panel', None) is None:
+                self._tutorial_panel = TutorialPanel(self, host=self)
+            self._tutorial_panel.show()
+            self._tutorial_panel.raise_()
+        except Exception as exc:
+            self.api_log_text.append('  ⚠ 教程面板打开失败：%s' % str(exc)[:80])
+
     def _start_tour(self):
         """开一次新手引导。首次运行自动调，之后从「🛠️ 工具栏 → 🎓 新手引导」重看。"""
         cur = getattr(self, '_tour', None)
@@ -10677,6 +10688,9 @@ class FlowEditorDialog(QDialog):
         act_tour = self._tools_menu.addAction("🎓 新手引导")
         act_tour.setToolTip("带高亮遮罩的交互式引导：该点的地方直接点，做完自动继续")
         act_tour.triggered.connect(self._start_tour)
+        act_tut = self._tools_menu.addAction("📖 使用教程（分章）")
+        act_tut.setToolTip("分章图文教程：内置 Markdown 阅读器，每章可一键加载演示图纸")
+        act_tut.triggered.connect(self._open_tutorial)
         self.btn_tools.setMenu(self._tools_menu)
         tb.addWidget(self.btn_tools)
 

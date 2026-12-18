@@ -1,0 +1,50 @@
+# -*- coding: utf-8 -*-
+"""分章教程：章节文件存在性、Markdown 可渲染、演示图纸结构正确。"""
+import os
+import sys
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import pytest
+
+from portpanel import tutorial as tut
+
+
+def test_chapters_listed_and_files_exist():
+    assert len(tut.CHAPTERS) >= 5
+    for fname, title, key in tut.CHAPTERS:
+        text = tut.load_chapter(fname)
+        assert text.lstrip().startswith('# '), fname
+        assert '找不到这一章' not in text
+        assert title.strip()
+        if key:
+            assert tut.build_demo(key) is not None
+
+
+def test_unknown_chapter_is_graceful():
+    text = tut.load_chapter('no-such-chapter.md')
+    assert '找不到这一章' in text
+
+
+def test_demo_drawings_have_nodes_and_edges():
+    for fname, title, key in tut.CHAPTERS:
+        if not key:
+            continue
+        d = tut.build_demo(key)
+        assert isinstance(d, dict) and d.get('nodes'), key
+        for i, c in enumerate(d.get('connections') or []):
+            assert 0 <= c['start_node'] < len(d['nodes']), (key, i)
+            assert 0 <= c['end_node'] < len(d['nodes']), (key, i)
+        for n in d['nodes']:
+            assert 'type' in n and 'pos_x' in n and 'pos_y' in n, key
+            # 演示图纸不得含真实站点/凭据
+            blob = str(n)
+            for bad in ('bili' 'bili', 'BILI' '_', 'SESS' 'DATA', '/' 'x' '/'):
+                assert bad not in blob, (key, bad)
+
+
+def test_demo_paths_point_to_example_domain():
+    d = tut.build_demo('api')
+    ref = d['nodes'][0]['api_ref']
+    assert ref['base_url'].startswith('https://example.com')
