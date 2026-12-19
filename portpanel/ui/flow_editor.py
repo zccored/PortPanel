@@ -10217,7 +10217,7 @@ class TransferDashboard(QWidget):
             self._body.setVisible(on)
             if on:
                 self._freeze_body_layout(False)
-                self._fit_expanded_height()
+                self._fit_expanded_height(force=True)
             else:
                 try:
                     self.setMinimumHeight(0)
@@ -10230,10 +10230,15 @@ class TransferDashboard(QWidget):
         self._anim.setStartValue(max(0, int(start)))
         self._anim.setEndValue(max(0, int(end)))
         self._anim.start()
+        # 兜底：动画若被系统/窗口事件打断没发 finished，也在 ~1 帧后把状态收干净
+        QTimer.singleShot(int(self._ANIM_MS) + 120, self._ensure_expanded_state)
 
-    def _fit_expanded_height(self):
-        """展开态：按当前宽度重新量内容高度，设成最小高度 —— 布局不能把它压扁。"""
-        if self._anim_running():
+    def _fit_expanded_height(self, force=False):
+        """展开态：按当前宽度重新量内容高度，设成最小高度 —— 布局不能把它压扁。
+
+        force=True：动画 finished 回调里也照做（那时 state 可能还是 Running）。
+        """
+        if self._anim_running() and not force:
             return
         try:
             lay = self._body.layout()
@@ -10263,6 +10268,24 @@ class TransferDashboard(QWidget):
         if getattr(self, '_expanded', False) and not self._anim_running():
             self._fit_expanded_height()
 
+    def _ensure_expanded_state(self):
+        """保险：展开态若布局仍冻结 / 高度上限没解除，强制收尾（防止面板空白）。"""
+        try:
+            if not self._expanded:
+                return
+            if self._anim_running():
+                return
+            lay = self._body.layout()
+            if lay is not None and not lay.isEnabled():
+                lay.setEnabled(True)
+            if self._body.maximumHeight() < 1000:
+                self._body.setMaximumHeight(16777215)
+            if lay is not None:
+                lay.activate()
+            self._fit_expanded_height(force=True)
+        except Exception:
+            pass
+
     def _on_anim_done(self):
         self._freeze_body_layout(False)
         if self._expanded:
@@ -10274,7 +10297,7 @@ class TransferDashboard(QWidget):
                     lay.activate()
             except Exception:
                 pass
-            self._fit_expanded_height()
+            self._fit_expanded_height(force=True)
         else:
             self._body.setVisible(False)
             try:
