@@ -72,30 +72,30 @@ def _steps_01(dlg) -> List[TourStep]:
         TourStep(key='t01-new',
                  target=lambda: getattr(dlg, 'btn_new_drawing', None),
                  title='新建一张图纸',
-                 body=('点高亮里的 <b>＋ 新建图纸</b>，给它起个名字（默认已填好，回车即可）。<br><br>'
+                 body=('点高亮里的 <b>新建图纸</b>，给它起个名字（默认已填好，回车即可）。<br><br>'
                        '一张图纸 = 一条独立流水线，互不干扰。'),
                  anchor='below',
                  prepare=_prepare_new,
                  done=lambda: _tab_count(dlg) > n0['v'],
-                 hint='点「＋ 新建图纸」并回车，建好会自动继续'),
+                 hint='点「新建图纸」并回车，建好会自动继续'),
 
         TourStep(key='t01-save',
                  target=lambda: getattr(dlg, 'btn_save', None),
                  title='保存你的图纸',
-                 body=('点 <b>💾 保存流程</b> 把图纸存成 <code>.wbt</code> 文件，下次可以直接打开。<br><br>'
+                 body=('点 <b>保存流程</b> 把图纸存成 <code>.wbt</code> 文件，下次可以直接打开。<br><br>'
                        '提示：图纸里可能含你填的接口地址和请求头，<b>不要随手发给别人</b>。'),
                  anchor='below'),
 
         TourStep(key='t01-load',
                  target=lambda: getattr(dlg, 'btn_load', None),
                  title='把图纸再打开',
-                 body=('点 <b>📂 加载流程</b> 选中刚才保存的 .wbt 就能原样回来。<br><br>'
-                       '要导入别人给的图纸，用旁边的 <b>⇪ 导入图纸</b>。'),
+                 body=('点 <b>加载流程</b> 选中刚才保存的 .wbt 就能原样回来。<br><br>'
+                       '要导入别人给的图纸，用旁边的 <b>导入图纸</b>。'),
                  anchor='below'),
 
         TourStep(key='t01-tools',
                  target=lambda: getattr(dlg, 'btn_tools', None),
-                 title='一切工具都在「🛠️ 工具栏」里',
+                 title='一切工具都在「工具栏」里',
                  body=('后面每一章都会用到这里的按钮。<br><br>'
                        '· 🔢 添加步进器 · 🌐 添加站点解析<br>'
                        '· 🎓 新手引导（一次走完整体流程）<br>'
@@ -111,7 +111,7 @@ def _steps_02(dlg) -> List[TourStep]:
         TourStep(key='t02-src',
                  target=lambda: getattr(dlg, 'btn_image_sources', None),
                  title='第 2 章 · 图源配置',
-                 body=('点 <b>📷 图源配置</b> 打开配置窗口：<br><br>'
+                 body=('点 <b>图源配置</b> 打开配置窗口：<br><br>'
                        '· 把浏览器里 <b>F12 → Network → Copy as cURL</b> 的内容粘进去，'
                        '会自动拆出地址、参数、请求头<br>'
                        '· 参数表里每一行都有「位置」：路径 / 查询 / 请求头 / 请求体'),
@@ -242,20 +242,20 @@ def _steps_drag(dlg) -> List[TourStep]:
                  title='第 4 章 · 这张图纸只有一个「临时 API 节点」',
                  body=('它指向公共示例接口 <code>https://jsonplaceholder.typicode.com/posts</code>，'
                        '带一个查询参数 <code>userId=1</code>。<br><br>'
-                       '它是<b>临时模板</b>，不是你「📷 图源配置」里存的接口。<br>'
+                       '它是<b>临时模板</b>，不是你「图源配置」里存的接口。<br>'
                        '这一章只干一件事：<b>执行一次 → 得到输出树 → 把树枝拖进元素框</b>。'),
                  anchor='right'),
 
         TourStep(key='t04-run',
                  target=lambda: getattr(dlg, 'btn_run', None),
-                 title='先点一次「▶ 执行」，树才会出现',
-                 body=('点 <b>▶ 执行</b>，等它跑完。<br><br>'
+                 title='先点一次「执行」，树才会出现',
+                 body=('点 <b>执行</b>，等它跑完。<br><br>'
                        '右侧「输出」选项卡里会出现一棵<b>键 / 值 / 类型</b> 三列的树 —— '
                        '这就是刚才这次请求的结果。<br>'
                        '<b>没执行过 = 没有树可拖</b>。'),
                  anchor='below',
                  done=lambda: _drag_tree_has_data(dlg),
-                 hint='点「▶ 执行」并等它跑完，出现输出树后自动继续'),
+                 hint='点「执行」并等它跑完，出现输出树后自动继续'),
 
         TourStep(key='t04-expand',
                  target=lambda: (getattr(dlg, 'log_tabs', None).tabBar()
@@ -302,7 +302,7 @@ def _steps_04(dlg) -> List[TourStep]:
         TourStep(key='t04-run',
                  target=lambda: getattr(dlg, 'btn_run', None),
                  title='第 5 章 · 点一下执行',
-                 body=('点 <b>▶ 执行</b>，程序就按连线顺序跑一遍。<br><br>'
+                 body=('点 <b>执行</b>，程序就按连线顺序跑一遍。<br><br>'
                        '跑的过程中按钮变成 <b>■ 停止</b>，再点一次可以中断。'),
                  anchor='below'),
 
@@ -373,7 +373,7 @@ def _steps_05(dlg) -> List[TourStep]:
         TourStep(key='t05-panel',
                  target=lambda: getattr(dlg, 'btn_breakpoints', None),
                  title='断点管理面板（节点观察器）',
-                 body=('点 <b>○ 断点 N</b> 打开面板：列出画布上<b>全部</b>元素框，'
+                 body=('点 <b>断点 N</b> 打开面板：列出画布上<b>全部</b>元素框，'
                        '没开断点的是灰色空心点，点一下即可切换；「查看」打开详情。'),
                  anchor='below'),
 
@@ -394,7 +394,7 @@ def _steps_06(dlg) -> List[TourStep]:
         TourStep(key='t06-container',
                  target=lambda: getattr(dlg, 'btn_add_container', None),
                  title='第 7 章 · 容器框：文件存到哪',
-                 body=('点 <b>📦 容器框</b> 放一个容器，再点框上的 <b>「选择存储路径」</b> 按钮选目录。<br>'
+                 body=('点 <b>容器框</b> 放一个容器，再点框上的 <b>「选择存储路径」</b> 按钮选目录。<br>'
                        '把上游的输出连到容器的 <b>file</b> 输入点，文件就会落盘。<br><br>'
                        '文件按内容哈希命名，同样内容不会存两份。'),
                  anchor='below'),
@@ -411,7 +411,7 @@ def _steps_06(dlg) -> List[TourStep]:
         TourStep(key='t06-db',
                  target=lambda: getattr(dlg, 'btn_add_db', None),
                  title='数据库框：记「处理过哪些」',
-                 body=('点 <b>🗄️ 数据库框</b>，会先让你选一个 .csv（可新建），选完节点就出现；<br>'
+                 body=('点 <b>数据库框</b>，会先让你选一个 .csv（可新建），选完节点就出现；<br>'
                        '写入模式 upsert + 主键列（如 id）＝ 有则更新、无则新增。<br><br>'
                        '<b>双击数据库框</b>会用系统默认程序打开它。'),
                  anchor='below'),
@@ -451,7 +451,7 @@ def _steps_07(dlg) -> List[TourStep]:
         TourStep(key='t07-run',
                  target=lambda: getattr(dlg, 'btn_run', None),
                  title='跑一遍，看日志',
-                 body=('点 <b>▶ 执行</b>：<br>'
+                 body=('点 <b>执行</b>：<br>'
                        '· 先看 ② 数出几个 id<br>'
                        '· 再看 ③ 有没有逐个发详情请求<br>'
                        '· 最后看 ⑤ 有没有 📦 已存<br><br>'
@@ -541,7 +541,7 @@ def _steps_08(dlg) -> List[TourStep]:
 
         TourStep(key='t08-modes',
                  target=lambda: getattr(dlg, 'btn_add_switch', None),
-                 title='三种门：工具栏「🔀 开关」',
+                 title='三种门：工具栏「开关」',
                  body=('· <b>与门 AND</b>：in1 且 in2 都为 true 才放行<br>'
                        '· <b>非门 NOT</b>：in1 为 false 时放行<br>'
                        '· <b>异或门 XOR</b>：一真一假才放行<br><br>'
@@ -566,8 +566,8 @@ def _steps_09(dlg) -> List[TourStep]:
 
         TourStep(key='t09-console',
                  target=lambda: getattr(dlg, 'btn_port_console', None),
-                 title='🖥 端口工具：统一管理所有端口',
-                 body=('点 <b>🖥 端口工具</b> 打开端口查看器：<br>'
+                 title='端口工具：统一管理所有端口',
+                 body=('点 <b>端口工具</b> 打开端口查看器：<br>'
                        '· 列出已有端口（协议 / 监听地址 / 从站号）<br>'
                        '· 新建、编辑、删除<br>'
                        '· 起动/停止某个端口，并实时看它收发的帧'),
@@ -578,7 +578,7 @@ def _steps_09(dlg) -> List[TourStep]:
                  title='消息池与心跳',
                  body=('端口收到的帧会进<b>消息池</b>（环形缓冲，下游按序取）；<br>'
                        '<b>心跳同步</b>可暂停 / 单次放行 / 恢复，用来模拟设备在线状态。<br><br>'
-                       '试试点 <b>▶ 执行</b>：日志里会打印端口的启停与帧收发情况。'),
+                       '试试点 <b>执行</b>：日志里会打印端口的启停与帧收发情况。'),
                  anchor='below'),
     ]
 
@@ -606,8 +606,8 @@ def _steps_11(dlg) -> List[TourStep]:
 
         TourStep(key='t11-import',
                  target=lambda: getattr(dlg, 'btn_import_drawing', None),
-                 title='导入：点「⇪ 导入图纸」选 .wbt 或 .zip',
-                 body=('点 <b>⇪ 导入图纸</b>，文件选择框可以选 <code>*.wbt</code> 或 <code>*.zip</code>。<br><br>'
+                 title='导入：点「导入图纸」选 .wbt 或 .zip',
+                 body=('点 <b>导入图纸</b>，文件选择框可以选 <code>*.wbt</code> 或 <code>*.zip</code>。<br><br>'
                        '选 zip 时会先校验：只允许 <code>.wbt</code> / <code>.json</code>，'
                        '出现 .exe/.bat/.ps1 等 → 整包拒绝并说明原因；'
                        '也拒绝 .. 路径、符号链接、超大文件。'),

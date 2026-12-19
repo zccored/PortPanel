@@ -10365,7 +10365,7 @@ class FlowEditorDialog(QDialog):
         """
         try:
             self._poll_group.setVisible(bool(on))
-            self.btn_poll_fold.setText(('▾ ' if on else '▸ ') + '轮询参数')
+            self.btn_poll_fold.setText('轮询参数 ' + ('▾' if on else '▸'))
         except Exception:
             pass
 
@@ -10590,7 +10590,7 @@ class FlowEditorDialog(QDialog):
             _gb().armedChanged.connect(lambda _n: self._refresh_breakpoint_btn())
         except Exception:
             pass
-        self.btn_breakpoints.setText("○ 断点 0")
+        self.btn_breakpoints.setText("断点 0")
         self.btn_breakpoints.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.btn_breakpoints.setToolTip("已开启的断点数量；点击打开断点/实时报文面板")
         self.btn_breakpoints.setStyleSheet(
@@ -10604,7 +10604,7 @@ class FlowEditorDialog(QDialog):
         # 这三项已经并进画板顶部的「数据传递参数」仪表盘、并随图纸保存，
         # 工具栏上再占一整排就太挤了；折叠起来给功能键腾位置（保险起见不删）。
         self.btn_poll_fold = QToolButton()
-        self.btn_poll_fold.setText("▸ 轮询参数")
+        self.btn_poll_fold.setText("轮询参数 ▸")
         self.btn_poll_fold.setCheckable(True)
         self.btn_poll_fold.setChecked(False)
         self.btn_poll_fold.setToolButtonStyle(Qt.ToolButtonTextOnly)
@@ -10800,6 +10800,7 @@ class FlowEditorDialog(QDialog):
         self.btn_handoff.clicked.connect(self._on_handoff_clicked)
         tb.addWidget(self.btn_handoff)
 
+        self._apply_minimal_toolbar(tb)
         main.addLayout(tb)
 
         # ---- 多流程图选项卡：可视化区域上方紧贴功能栏 ----
@@ -16596,16 +16597,38 @@ class FlowEditorDialog(QDialog):
         try:
             # 注意：n=0 时不能再去 % n —— '○ 断点 0' 里没有占位符，
             # 会抛 TypeError 被下面的 except 吞掉，表现为“关掉断点后按钮还显示 ● 1”。
-            self.btn_breakpoints.setText(('● 断点 %d' % n) if n else '○ 断点 0')
+            self.btn_breakpoints.setText(('断点 %d' % n) if n else '断点 0')
+            _mini = getattr(self, '_mini_toolbar_qss', '')
             self.btn_breakpoints.setStyleSheet(
-                ("QToolButton { background:#3a1e1e; color:#ffb3b3;"
-                 "border:1px solid #e05252; border-radius:3px; padding:4px 8px;"
-                 "font-size:11px; }") if n else
-                ("QToolButton { background:transparent; color:#e0a0a0;"
-                 "border:1px solid #5a3a3a; border-radius:3px; padding:4px 8px;"
-                 "font-size:11px; } QToolButton:hover { background:#3a1e1e; }"))
+                _mini + (" QToolButton { color:#ff9b9b; }" if n else ""))
         except Exception:
             pass
+
+    def _apply_minimal_toolbar(self, tb_layout):
+        """顶部功能栏统一成极简样式：去掉色块底、去掉 emoji、字小一号、悬停才亮。"""
+        import re
+        from PySide6.QtWidgets import QPushButton, QToolButton
+        mini = (
+            "QPushButton, QToolButton { background: transparent; border: none;"
+            " border-radius: 4px; padding: 2px 6px; color: #93a1b1; font-size: 12px; }"
+            " QPushButton:hover, QToolButton:hover { background: rgba(255,255,255,16);"
+            " color: #e6edf5; }"
+            " QPushButton:pressed, QToolButton:pressed { background: rgba(255,255,255,30); }"
+            " QToolButton:checked { color: #7cc4ff; }"
+            " QToolButton::menu-indicator { image: none; width: 0px; }"
+        )
+        self._mini_toolbar_qss = mini
+        for i in range(tb_layout.count()):
+            w = tb_layout.itemAt(i).widget()
+            if not isinstance(w, (QPushButton, QToolButton)):
+                continue
+            if w is self.btn_breakpoints:
+                w.setStyleSheet(mini)          # 文字由 _refresh_breakpoints_btn 维护
+                continue
+            txt = re.sub(r'^[^A-Za-z0-9\u4e00-\u9fff]+', '', (w.text() or '')).strip()
+            if txt:
+                w.setText(txt)
+            w.setStyleSheet(mini)
 
     def _on_breakpoints_clicked(self):
         """左上角「断点 N」按钮：打开断点管理面板（没有断点时退回详情面板）。"""

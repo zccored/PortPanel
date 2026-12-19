@@ -2,7 +2,7 @@
 """分章教程的「联动指引」与「一口气学完」。
 
 - `start_linked_guide(host, chapter_file)`：跑某一章的逐步指引；
-  第 2 章特殊 —— 先讲「点 📷 图源配置」→ 检测到窗口出现 → 在窗口里跑它自带的新手引导
+  第 2 章特殊 —— 先讲「点 图源配置」→ 检测到窗口出现 → 在窗口里跑它自带的新手引导
   （tour_script_image_source.image_source_tour_steps）→ 窗口关闭 → 回到主窗口继续剩余步骤。
 - `start_continuous(host)`：「一口气学完」—— 按章节顺序把 6 章接起来跑：
   每章开始前先自动打开该章的临时演示图纸（章节间图纸不同，切换靠这个衔接），
@@ -106,7 +106,7 @@ def _start_chapter2(host, steps, on_done=None) -> bool:
     first, rest = steps[:1], list(steps[1:])
     # 第 1 步改成「真的把图源配置点开了才继续」
     first[0].done = lambda: find_source_dialog() is not None
-    first[0].hint = '点高亮里的「📷 图源配置」——窗口打开后会自动接力进入窗口内指引'
+    first[0].hint = '点高亮里的「图源配置」——窗口打开后会自动接力进入窗口内指引'
 
     main_tour = GuidedTour(first, host)
     host._tour = main_tour
