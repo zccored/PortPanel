@@ -4844,6 +4844,16 @@ class CsvDataNode(QGraphicsRectItem):
         layout = QVBoxLayout(container)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(2)
+        # 每次重建都先清空控件映射（sql 模式不建这些控件，避免残留旧控件引用 → paint 报错）
+        self._value_edits = {}
+        self._row_btns = {}
+        if self.source_mode == "sql":
+            self._row_spin = None
+            self.start_row_spin = None
+            self._ingest_mode_btn = None
+            self._key_column_btn = None
+            self._ingest_status_label = None
+            self._row_info_label = None
 
         # 标题栏
         if getattr(self, "source_mode", "local") == "sql":
@@ -5461,9 +5471,13 @@ class CsvDataNode(QGraphicsRectItem):
         # 同步下游连线元素框
         self._sync_downstream()
         # 更新行号
-        self._row_spin.blockSignals(True)
-        self._row_spin.setValue(idx + 1)
-        self._row_spin.blockSignals(False)
+        if getattr(self, '_row_spin', None) is not None:
+            try:
+                self._row_spin.blockSignals(True)
+                self._row_spin.setValue(idx + 1)
+                self._row_spin.blockSignals(False)
+            except RuntimeError:
+                self._row_spin = None
         if hasattr(self, '_row_info_label') and self._row_info_label:
             self._row_info_label.setText(
                 f"共 {self._row_count} 行 · 当前第 {idx + 1} 行"
@@ -5551,6 +5565,8 @@ class CsvDataNode(QGraphicsRectItem):
         return self.key_column or "自动探测"
 
     def _on_ingest_mode_clicked(self):
+        if getattr(self, "_ingest_mode_btn", None) is None:
+            return
         """写入模式选择（QMenu，同 ContainerNode._on_mode_clicked 的写法）"""
         menu = QMenu()
         for val, label in self._INGEST_MODES:
@@ -5568,6 +5584,8 @@ class CsvDataNode(QGraphicsRectItem):
                 self.update()
 
     def _on_key_column_clicked(self):
+        if getattr(self, "_key_column_btn", None) is None:
+            return
         """主键列选择（QMenu）"""
         menu = QMenu()
         act = menu.addAction("自动探测")
@@ -5918,13 +5936,16 @@ class CsvDataNode(QGraphicsRectItem):
 
     # ---------- 输出端口（每列表头对应一个输出，对齐到该行中心） ----------
     def output_port_for_header(self, header) -> QPointF:
-        if header not in self._value_edits:
+        try:
+            edit = (getattr(self, "_value_edits", {}) or {}).get(header)
+            if edit is None or self.proxy is None:
+                return QPointF()
+            container = self.proxy.widget()
+            edit_pos = edit.mapTo(container, QPointF(edit.width(), edit.height() // 2))
+            scene_pos = self.proxy.mapToScene(edit_pos)
+            return QPointF(self.scenePos().x() + self.rect().right(), scene_pos.y())
+        except Exception:
             return QPointF()
-        edit = self._value_edits[header]
-        container = self.proxy.widget()
-        edit_pos = edit.mapTo(container, QPointF(edit.width(), edit.height() // 2))
-        scene_pos = self.proxy.mapToScene(edit_pos)
-        return QPointF(self.scenePos().x() + self.rect().right(), scene_pos.y())
 
     def paint(self, painter, option, widget=None):
         if self.isSelected():
