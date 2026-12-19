@@ -17714,7 +17714,8 @@ class FlowEditorDialog(QDialog):
         dash = TransferDashboard(self, mid)
         tab['transfer_dash'] = dash
         dash.changed.connect(self._on_transfer_changed)
-        mv.addWidget(dash)
+        # 仪表盘不跟着整行拉伸：按自身内容宽度靠左摆放（展开约 620px，收起约 490px）
+        mv.addWidget(dash, 0, Qt.AlignmentFlag.AlignLeft)
         mv.addWidget(tab['view'])
         # ---- 右侧：数据处理日志 + 输出 ----
         right = QTabWidget()
