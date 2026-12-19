@@ -5063,6 +5063,11 @@ class CsvDataNode(QGraphicsRectItem):
         self._container = container
         if self.source_mode == "sql":
             self._build_sql_panel(layout)
+            if self._db_active():
+                try:
+                    self._build_sql_rows(layout)
+                except Exception:
+                    pass
         self._apply_source_mode()
         container.setStyleSheet("background: rgba(40, 80, 120, 220); border-radius: 4px; color: white;")
         self.proxy = QGraphicsProxyWidget(self)
@@ -5157,6 +5162,52 @@ class CsvDataNode(QGraphicsRectItem):
             "QPushButton:hover { background:#4a7aaa; }")
         layout.addWidget(panel)
         self._apply_sql_kind_forms()
+
+    def _build_sql_rows(self, layout):
+        """数据库表模式：按当前 headers 建列值行（只读）→ 才有每列输出端口圆点和对齐。"""
+        self._header_labels = {}
+        self._value_edits = {}
+        self._row_btns = {}
+        self._sql_rows = []
+        for h in self.headers:
+            row_w = QWidget()
+            rl = QHBoxLayout(row_w)
+            rl.setContentsMargins(2, 1, 2, 1)
+            rl.setSpacing(4)
+            key_label = QLabel(str(h))
+            key_label.setFixedWidth(80)
+            key_label.setStyleSheet("color:#eee; font-weight:bold; background:transparent;")
+            key_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            rl.addWidget(key_label)
+            try:
+                cur_val = str(self.get_current_value(h))
+            except Exception:
+                cur_val = ""
+            val_edit = QLineEdit(cur_val)
+            val_edit.setReadOnly(True)
+            val_edit.setStyleSheet(
+                "QLineEdit { color:#fff; background:#2a5a8a; border:1px solid #4a8aba;"
+                " border-radius:3px; padding:2px 4px; }")
+            val_edit.setMinimumWidth(120)
+            rl.addWidget(val_edit, 1)
+            self._value_edits[h] = val_edit
+            btn = QPushButton("▼")
+            btn.setFixedSize(22, 22)
+            btn.setStyleSheet(
+                "QPushButton { color:#fff; background:#3a6a9a; border:1px solid #5a8aba;"
+                " border-radius:3px; font-size:10px; } QPushButton:hover { background:#4a7aaa; }")
+            btn.setToolTip(f"选择 {h} 的值所在行")
+            btn.clicked.connect(lambda checked, hd=h: self._show_row_picker(hd))
+            rl.addWidget(btn)
+            self._row_btns[h] = btn
+            layout.addWidget(row_w)
+            self._sql_rows.append(row_w)
+        status = QLabel(self._last_ingest_text or "等待上游数据…")
+        status.setWordWrap(True)
+        status.setStyleSheet("color:#8fd; font-size:11px; background:transparent;")
+        layout.addWidget(status)
+        self._sql_rows.append(status)
+        self._ingest_status_label = status
 
     def _apply_sql_kind_forms(self):
         cur = self.sql_kind or "sqlite"
@@ -5261,7 +5312,7 @@ class CsvDataNode(QGraphicsRectItem):
             if not isinstance(ch, QWidget):
                 continue
             try:
-                if ch is sql_panel:
+                if ch is sql_panel or ch in getattr(self, "_sql_rows", ()):
                     ch.setVisible(sql_mode)
                 elif ch is bar or ch is self._title_label:
                     ch.setVisible(True)
@@ -5443,6 +5494,7 @@ class CsvDataNode(QGraphicsRectItem):
         kind = self.sql_kind or "sqlite"
         ok, info = sql_db.test_connection(kind, dict(self._sql_cfg(kind)))
         self._sql_status.setText(("✅ 连接成功: " if ok else "❌ 失败: ") + str(info)[:200])
+        self._relayout_box()
 
     def _sql_list_tables(self):
         from portpanel.engine import sql_db
@@ -5452,6 +5504,7 @@ class CsvDataNode(QGraphicsRectItem):
             self._sql_status.setText("表: " + ("、".join(ts) if ts else "(空)"))
         except Exception as exc:
             self._sql_status.setText("读取失败: %s" % str(exc)[:160])
+        self._relayout_box()
 
     def _show_row_picker(self, header):
         """点击 ▼ 按钮 → 弹出独立对话框，显示该列所有值供选择（支持分块懒加载）"""
