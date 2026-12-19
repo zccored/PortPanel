@@ -10203,6 +10203,9 @@ class TransferDashboard(QWidget):
             pass
 
     def set_expanded(self, on, animate=True):
+        # 不做高度动画：动画期间 body 高度小于内容所需高度，布局会把各行压扁/文字重叠；
+        # 冻结布局又会出现空白帧。直接开/合，终态布局由 _fit_expanded_height 保证正确。
+        animate = False
         self._dbg('set_expanded:enter on=%s animate=%s' % (on, animate))
         on = bool(on)
         self._expanded = on
