@@ -9406,9 +9406,11 @@ class NodeView(QGraphicsView):
         elif event.mimeData().hasFormat("application/x-wbt-path"):
             event.acceptProposedAction()
         elif event.mimeData().hasUrls():
-            # 图纸拖入：图片 或 .wbt 流程图
-            if (any(_is_image_file(u.toLocalFile()) for u in event.mimeData().urls())
-                    or any(_is_wbt_file(u.toLocalFile()) for u in event.mimeData().urls())):
+            # 图纸拖入：图片 / .wbt 流程图 / 图纸压缩包(.zip)
+            urls = event.mimeData().urls()
+            if (any(_is_image_file(u.toLocalFile()) for u in urls)
+                    or any(_is_wbt_file(u.toLocalFile()) for u in urls)
+                    or any(str(u.toLocalFile()).lower().endswith('.zip') for u in urls)):
                 event.acceptProposedAction()
             else:
                 super().dragEnterEvent(event)
@@ -9522,6 +9524,19 @@ class NodeView(QGraphicsView):
                         editor._merge_flow_file_at(p, sp)
             event.acceptProposedAction()
             return
+
+        # 图纸压缩包（.zip）拖入主页面 → 校验后导入图纸列表
+        if event.mimeData().hasUrls():
+            zips = [os.path.normpath(u.toLocalFile()) for u in event.mimeData().urls()
+                    if str(u.toLocalFile()).lower().endswith('.zip')]
+            if zips:
+                ed = self._flow_editor()
+                if ed is not None:
+                    for z in zips:
+                        if os.path.isfile(z):
+                            ed._import_drawing_path(z, interactive=True)
+                event.acceptProposedAction()
+                return
 
         # 处理图纸（图片文件）拖入：松开携带信息绘制，快速拼合
         if event.mimeData().hasUrls():
@@ -11472,6 +11487,7 @@ class FlowEditorDialog(QDialog):
             return
         menu = QMenu(self)
         rename_action = menu.addAction("✏️ 编辑名称")
+        export_action = menu.addAction("📦 导出压缩包…")
         reveal_action = menu.addAction("📂 在资源管理器中打开")
         delete_action = menu.addAction("🗑️ 删除")
         menu.addSeparator()
@@ -11480,6 +11496,8 @@ class FlowEditorDialog(QDialog):
         action = menu.exec(self.flow_list.mapToGlobal(pos))
         if action == rename_action:
             self._rename_flow_file(item, path)
+        elif action == export_action:
+            self._export_drawing_bundle(path)
         elif action == reveal_action:
             self._reveal_flow_file_in_explorer(path)
         elif action == delete_action:
@@ -17998,28 +18016,90 @@ class FlowEditorDialog(QDialog):
         self._refresh_flow_list()
 
     def _on_import_drawing_clicked(self):
-        """导入图纸：把非默认文件夹的 .wbt 导入到默认流程图文件夹。"""
+        """导入图纸：.wbt 图纸，或图纸压缩包（含 .wbt + json，会校验内容结构）。"""
         filepath, _ = QFileDialog.getOpenFileName(
-            self, "导入流程图", os.path.expanduser("~"),
-            "流程图文件 (*.wbt);;所有文件 (*.*)")
+            self, "导入图纸", os.path.expanduser("~"),
+            "图纸文件 (*.wbt *.zip);;流程图 (*.wbt);;图纸压缩包 (*.zip);;所有文件 (*.*)")
         if not filepath:
             return
-        name = os.path.splitext(os.path.basename(filepath))[0]
-        dest = os.path.join(self._get_webtree_dir(), f"{name}.wbt")
-        if os.path.exists(dest):
-            reply = QMessageBox.question(self, "覆盖确认",
-                                         f"{name}.wbt 已存在，是否覆盖？",
-                                         QMessageBox.Yes | QMessageBox.No)
-            if reply != QMessageBox.Yes:
-                return
+        self._import_drawing_path(filepath, interactive=True)
+
+    def _import_drawing_path(self, filepath, interactive=True):
+        """统一的「导入图纸」入口（按钮 / 拖入 / 压缩包 都走这里）。返回 True 表示已导入。"""
+        import shutil
+        webtree = self._get_webtree_dir()
         try:
-            import shutil
+            if str(filepath).lower().endswith('.zip'):
+                from portpanel.ui.drawing_bundle import (BundleError, extract_bundle,
+                                                         validate_bundle)
+                try:
+                    info = validate_bundle(filepath)
+                except BundleError as be:
+                    if interactive:
+                        QMessageBox.warning(self, "压缩包校验失败",
+                                            f"这个压缩包没有通过安全校验：\n\n{be}")
+                    return False
+                wbt_base = os.path.basename(info['wbt'])
+                name = os.path.splitext(wbt_base)[0]
+                dest = os.path.join(webtree, wbt_base)
+                if os.path.exists(dest) and interactive:
+                    reply = QMessageBox.question(self, "覆盖确认",
+                                                 f"{wbt_base} 已存在，是否覆盖？",
+                                                 QMessageBox.Yes | QMessageBox.No)
+                    if reply != QMessageBox.Yes:
+                        return False
+                out = extract_bundle(filepath, webtree)
+                self._refresh_flow_list()
+                if interactive:
+                    js = len(out.get('json_paths') or [])
+                    QMessageBox.information(
+                        self, "导入成功",
+                        f"已导入压缩包：{os.path.basename(filepath)}\n"
+                        f"· 图纸：{wbt_base}\n· 附带 json：{js} 个\n"
+                        "（压缩包已通过内容结构校验：只含图纸与 json，无可执行文件）")
+                return True
+            # 单个 .wbt
+            name = os.path.splitext(os.path.basename(filepath))[0]
+            dest = os.path.join(webtree, f"{name}.wbt")
+            if os.path.exists(dest) and interactive:
+                reply = QMessageBox.question(self, "覆盖确认",
+                                             f"{name}.wbt 已存在，是否覆盖？",
+                                             QMessageBox.Yes | QMessageBox.No)
+                if reply != QMessageBox.Yes:
+                    return False
             shutil.copyfile(filepath, dest)
             self._refresh_flow_list()
-            QMessageBox.information(self, "导入成功",
-                                    f"已导入 {os.path.basename(filepath)}")
+            if interactive:
+                QMessageBox.information(self, "导入成功",
+                                        f"已导入 {os.path.basename(filepath)}")
+            return True
         except Exception as e:
-            QMessageBox.critical(self, "导入失败", str(e))
+            if interactive:
+                QMessageBox.critical(self, "导入失败", str(e))
+            return False
+
+    def _export_drawing_bundle(self, wbt_path):
+        """把一张图纸导出为压缩包（.wbt + 清单 json），直接存到用户选的位置。"""
+        from portpanel.ui.drawing_bundle import BundleError, export_bundle
+        if not wbt_path or not os.path.isfile(wbt_path):
+            QMessageBox.warning(self, "导出失败", f"图纸不存在：{wbt_path}")
+            return
+        base = os.path.splitext(os.path.basename(wbt_path))[0]
+        default = os.path.join(os.path.dirname(wbt_path), base + ".zip")
+        out, _ = QFileDialog.getSaveFileName(
+            self, "导出图纸压缩包", default, "图纸压缩包 (*.zip)")
+        if not out:
+            return
+        if not out.lower().endswith('.zip'):
+            out += '.zip'
+        try:
+            export_bundle(wbt_path, out)
+            QMessageBox.information(self, "导出成功",
+                                    f"已导出：{out}\n（含 {base}.wbt 与清单 json）")
+        except BundleError as be:
+            QMessageBox.warning(self, "导出失败", str(be))
+        except Exception as e:
+            QMessageBox.critical(self, "导出失败", str(e))
 
     def output_layout_clear(self):
         # 先 takeAt 出布局（不再参与排版），再 _detach_and_delete 立刻脱离父控件：
