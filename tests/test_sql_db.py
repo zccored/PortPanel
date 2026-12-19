@@ -37,8 +37,10 @@ def test_db_box_inline_toggle(tmp_path):
     open(p, 'w', encoding='utf-8').write('id,name' + chr(10) + '1,aa' + chr(10) + '2,bb')
     n = CsvDataNode(p)
     assert n.source_mode == 'local'
-    assert n._sql_panel.isVisible() is False or n._sql_panel.isHidden()
+    assert n._sql_panel is None or not n._sql_panel.isVisible()
     n._set_source_mode('sql')
+    app.processEvents()
+    app.processEvents()
     assert n.source_mode == 'sql'
     n._set_sql_kind('mysql')
     n._sql_forms and n._sql_forms['mysql']

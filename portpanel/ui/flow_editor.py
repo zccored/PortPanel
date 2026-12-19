@@ -4882,136 +4882,138 @@ class CsvDataNode(QGraphicsRectItem):
         self._src_anim = None
         layout.addWidget(self._srcbar)
 
-        # 行信息 + 行导航
-        nav_layout = QHBoxLayout()
-        row_info = QLabel(f"共 {self._row_count} 行 · 当前第 {self.current_row + 1} 行")
-        row_info.setStyleSheet("color: #aaf; font-size: 11px; background: transparent;")
-        self._row_info_label = row_info
-        nav_layout.addWidget(row_info)
-        nav_layout.addStretch()
+        if self.source_mode != "sql":
+            # 行信息 + 行导航
+            nav_layout = QHBoxLayout()
+            row_info = QLabel(f"共 {self._row_count} 行 · 当前第 {self.current_row + 1} 行")
+            row_info.setStyleSheet("color: #aaf; font-size: 11px; background: transparent;")
+            self._row_info_label = row_info
+            nav_layout.addWidget(row_info)
+            nav_layout.addStretch()
 
-        # 行选择 spinbox（范围为总行数）
-        self._row_spin = QSpinBox()
-        spin_max = max(1, self._row_count)
-        self._row_spin.setRange(1, spin_max)
-        self._row_spin.setValue(self.current_row + 1)
-        self._row_spin.setFixedWidth(70)
-        self._row_spin.valueChanged.connect(self._on_row_spin_changed)
-        nav_layout.addWidget(QLabel("行:"))
-        nav_layout.addWidget(self._row_spin)
-        layout.addLayout(nav_layout)
+            # 行选择 spinbox（范围为总行数）
+            self._row_spin = QSpinBox()
+            spin_max = max(1, self._row_count)
+            self._row_spin.setRange(1, spin_max)
+            self._row_spin.setValue(self.current_row + 1)
+            self._row_spin.setFixedWidth(70)
+            self._row_spin.valueChanged.connect(self._on_row_spin_changed)
+            nav_layout.addWidget(QLabel("行:"))
+            nav_layout.addWidget(self._row_spin)
+            layout.addLayout(nav_layout)
 
-        # 起始行选择
-        row_sel_layout = QHBoxLayout()
-        row_sel_layout.addWidget(QLabel("起始行:"))
-        self.start_row_spin = QSpinBox()
-        self.start_row_spin.setRange(1, spin_max)
-        self.start_row_spin.setValue(self.start_row + 1)
-        self.start_row_spin.valueChanged.connect(self._on_start_row_changed)
-        row_sel_layout.addWidget(self.start_row_spin)
-        layout.addLayout(row_sel_layout)
+            # 起始行选择
+            row_sel_layout = QHBoxLayout()
+            row_sel_layout.addWidget(QLabel("起始行:"))
+            self.start_row_spin = QSpinBox()
+            self.start_row_spin.setRange(1, spin_max)
+            self.start_row_spin.setValue(self.start_row + 1)
+            self.start_row_spin.valueChanged.connect(self._on_start_row_changed)
+            row_sel_layout.addWidget(self.start_row_spin)
+            layout.addLayout(row_sel_layout)
 
-        # ---------- 写入设置（上游数据流入本表时使用） ----------
-        # 注意：QComboBox 在 QGraphicsProxyWidget 里弹窗会失效（同 ContainerNode 模式选择），
-        #       这里一律用 QPushButton + QMenu 的既有写法。
-        _INGEST_LABELS = [("追加·按主键更新", 'upsert'),
-                          ("追加·不去重", 'append'),
-                          ("覆盖·清空重写", 'replace'),
-                          ("不写入·只重读文件", 'refresh')]
-        ingest_layout = QHBoxLayout()
-        ingest_layout.addWidget(QLabel("写入:"))
-        self._ingest_mode_btn = QPushButton(self._ingest_mode_label())
-        self._ingest_mode_btn.setStyleSheet(
-            "QPushButton { color:#fff; background:#3a6a4a; border:1px solid #5a9a6a; "
-            "border-radius:3px; padding:2px 6px; font-size:11px; }"
-            "QPushButton:hover { background:#4a7a5a; }"
-        )
-        self._ingest_mode_btn.setToolTip(
-            "上游元素框（接口 / 数据处理 / 站点解析）把数据流进本表时的写入方式：\n"
-            "  • 追加·按主键更新：已存在的行按主键列更新，新行追加（不会重复）\n"
-            "  • 追加·不去重：每次直接往末尾追加\n"
-            "  • 覆盖·清空重写：清空数据行后重写（表头保留）\n"
-            "  • 不写入·只重读文件：不改文件，只重新读取并刷新显示\n"
-            "写入前会自动把原文件备份到 temp/csv_ingest_backup/\n"
-            "注意：Excel 用 openpyxl 重写数据行，单元格格式/公式不会保留。"
-        )
-        self._ingest_mode_btn.clicked.connect(self._on_ingest_mode_clicked)
-        ingest_layout.addWidget(self._ingest_mode_btn, 1)
-        layout.addLayout(ingest_layout)
-
-        key_layout = QHBoxLayout()
-        key_layout.addWidget(QLabel("主键列:"))
-        self._key_column_btn = QPushButton(self._key_column_label())
-        self._key_column_btn.setStyleSheet(
-            "QPushButton { color:#fff; background:#3a6a4a; border:1px solid #5a9a6a; "
-            "border-radius:3px; padding:2px 6px; font-size:11px; }"
-            "QPushButton:hover { background:#4a7a5a; }"
-        )
-        self._key_column_btn.setToolTip(
-            "「追加·按主键更新」模式下用于判断“同一行”的列。\n"
-            "自动探测顺序：id → public_id → relation_id → name → key → hash → url → path → 第一列"
-        )
-        self._key_column_btn.clicked.connect(self._on_key_column_clicked)
-        key_layout.addWidget(self._key_column_btn, 1)
-        layout.addLayout(key_layout)
-
-        # 分隔线
-        sep = QFrame()
-        sep.setFrameShape(QFrame.HLine)
-        sep.setStyleSheet("color: #555;")
-        layout.addWidget(sep)
-
-        # 列表式布局：左=表头，右=当前值（只读QLineEdit）+ ▼按钮
-        self._header_labels = {}
-        self._value_edits = {}
-        self._row_btns = {}
-
-        for h in self.headers:
-            row_w = QWidget()
-            rl = QHBoxLayout(row_w)
-            rl.setContentsMargins(2, 1, 2, 1)
-            rl.setSpacing(4)
-
-            key_label = QLabel(h)
-            key_label.setFixedWidth(80)
-            key_label.setStyleSheet("color: #eee; font-weight: bold; background: transparent;")
-            key_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            rl.addWidget(key_label)
-
-            cur_val = self.get_current_value(h)
-            val_edit = QLineEdit(cur_val)
-            val_edit.setReadOnly(True)
-            val_edit.setStyleSheet(
-                "QLineEdit { color: #fff; background: #2a5a8a; border: 1px solid #4a8aba; "
-                "border-radius: 3px; padding: 2px 4px; }"
+            # ---------- 写入设置（上游数据流入本表时使用） ----------
+            # 注意：QComboBox 在 QGraphicsProxyWidget 里弹窗会失效（同 ContainerNode 模式选择），
+            #       这里一律用 QPushButton + QMenu 的既有写法。
+            _INGEST_LABELS = [("追加·按主键更新", 'upsert'),
+                              ("追加·不去重", 'append'),
+                              ("覆盖·清空重写", 'replace'),
+                              ("不写入·只重读文件", 'refresh')]
+            ingest_layout = QHBoxLayout()
+            ingest_layout.addWidget(QLabel("写入:"))
+            self._ingest_mode_btn = QPushButton(self._ingest_mode_label())
+            self._ingest_mode_btn.setStyleSheet(
+                "QPushButton { color:#fff; background:#3a6a4a; border:1px solid #5a9a6a; "
+                "border-radius:3px; padding:2px 6px; font-size:11px; }"
+                "QPushButton:hover { background:#4a7a5a; }"
             )
-            val_edit.setMinimumWidth(120)
-            rl.addWidget(val_edit, 1)
-            self._value_edits[h] = val_edit
-
-            btn = QPushButton("▼")
-            btn.setFixedSize(22, 22)
-            btn.setStyleSheet(
-                "QPushButton { color: #fff; background: #3a6a9a; border: 1px solid #5a8aba; "
-                "border-radius: 3px; font-size: 10px; }"
-                "QPushButton:hover { background: #4a7aaa; }"
+            self._ingest_mode_btn.setToolTip(
+                "上游元素框（接口 / 数据处理 / 站点解析）把数据流进本表时的写入方式：\n"
+                "  • 追加·按主键更新：已存在的行按主键列更新，新行追加（不会重复）\n"
+                "  • 追加·不去重：每次直接往末尾追加\n"
+                "  • 覆盖·清空重写：清空数据行后重写（表头保留）\n"
+                "  • 不写入·只重读文件：不改文件，只重新读取并刷新显示\n"
+                "写入前会自动把原文件备份到 temp/csv_ingest_backup/\n"
+                "注意：Excel 用 openpyxl 重写数据行，单元格格式/公式不会保留。"
             )
-            btn.setToolTip(f"选择 {h} 的值所在行")
-            btn.clicked.connect(lambda checked, hd=h: self._show_row_picker(hd))
-            rl.addWidget(btn)
-            self._row_btns[h] = btn
+            self._ingest_mode_btn.clicked.connect(self._on_ingest_mode_clicked)
+            ingest_layout.addWidget(self._ingest_mode_btn, 1)
+            layout.addLayout(ingest_layout)
 
-            layout.addWidget(row_w)
+            key_layout = QHBoxLayout()
+            key_layout.addWidget(QLabel("主键列:"))
+            self._key_column_btn = QPushButton(self._key_column_label())
+            self._key_column_btn.setStyleSheet(
+                "QPushButton { color:#fff; background:#3a6a4a; border:1px solid #5a9a6a; "
+                "border-radius:3px; padding:2px 6px; font-size:11px; }"
+                "QPushButton:hover { background:#4a7a5a; }"
+            )
+            self._key_column_btn.setToolTip(
+                "「追加·按主键更新」模式下用于判断“同一行”的列。\n"
+                "自动探测顺序：id → public_id → relation_id → name → key → hash → url → path → 第一列"
+            )
+            self._key_column_btn.clicked.connect(self._on_key_column_clicked)
+            key_layout.addWidget(self._key_column_btn, 1)
+            layout.addLayout(key_layout)
 
-        # 最近一次写入结果（上游数据流入后显示在这里）
-        self._ingest_status_label = QLabel(self._last_ingest_text or "等待上游数据…")
-        self._ingest_status_label.setWordWrap(True)
-        self._ingest_status_label.setStyleSheet(
-            "color: #8fd; font-size: 11px; background: transparent;")
-        layout.addWidget(self._ingest_status_label)
+            # 分隔线
+            sep = QFrame()
+            sep.setFrameShape(QFrame.HLine)
+            sep.setStyleSheet("color: #555;")
+            layout.addWidget(sep)
+
+            # 列表式布局：左=表头，右=当前值（只读QLineEdit）+ ▼按钮
+            self._header_labels = {}
+            self._value_edits = {}
+            self._row_btns = {}
+
+            for h in self.headers:
+                row_w = QWidget()
+                rl = QHBoxLayout(row_w)
+                rl.setContentsMargins(2, 1, 2, 1)
+                rl.setSpacing(4)
+
+                key_label = QLabel(h)
+                key_label.setFixedWidth(80)
+                key_label.setStyleSheet("color: #eee; font-weight: bold; background: transparent;")
+                key_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                rl.addWidget(key_label)
+
+                cur_val = self.get_current_value(h)
+                val_edit = QLineEdit(cur_val)
+                val_edit.setReadOnly(True)
+                val_edit.setStyleSheet(
+                    "QLineEdit { color: #fff; background: #2a5a8a; border: 1px solid #4a8aba; "
+                    "border-radius: 3px; padding: 2px 4px; }"
+                )
+                val_edit.setMinimumWidth(120)
+                rl.addWidget(val_edit, 1)
+                self._value_edits[h] = val_edit
+
+                btn = QPushButton("▼")
+                btn.setFixedSize(22, 22)
+                btn.setStyleSheet(
+                    "QPushButton { color: #fff; background: #3a6a9a; border: 1px solid #5a8aba; "
+                    "border-radius: 3px; font-size: 10px; }"
+                    "QPushButton:hover { background: #4a7aaa; }"
+                )
+                btn.setToolTip(f"选择 {h} 的值所在行")
+                btn.clicked.connect(lambda checked, hd=h: self._show_row_picker(hd))
+                rl.addWidget(btn)
+                self._row_btns[h] = btn
+
+                layout.addWidget(row_w)
+
+            # 最近一次写入结果（上游数据流入后显示在这里）
+            self._ingest_status_label = QLabel(self._last_ingest_text or "等待上游数据…")
+            self._ingest_status_label.setWordWrap(True)
+            self._ingest_status_label.setStyleSheet(
+                "color: #8fd; font-size: 11px; background: transparent;")
+            layout.addWidget(self._ingest_status_label)
 
         self._container = container
-        self._build_sql_panel(layout)
+        if self.source_mode == "sql":
+            self._build_sql_panel(layout)
         self._apply_source_mode()
         container.setStyleSheet("background: rgba(40, 80, 120, 220); border-radius: 4px; color: white;")
         self.proxy = QGraphicsProxyWidget(self)
