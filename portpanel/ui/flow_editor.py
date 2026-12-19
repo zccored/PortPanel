@@ -10197,6 +10197,7 @@ class TransferDashboard(QWidget):
             pass
 
     def set_expanded(self, on, animate=True):
+        self._dbg('set_expanded:enter on=%s animate=%s' % (on, animate))
         on = bool(on)
         self._expanded = on
         self._arrow.setText('▲' if on else '▼')
@@ -10232,6 +10233,7 @@ class TransferDashboard(QWidget):
         self._anim.start()
         # 兜底：动画若被系统/窗口事件打断没发 finished，也在 ~1 帧后把状态收干净
         QTimer.singleShot(int(self._ANIM_MS) + 120, self._ensure_expanded_state)
+        self._dbg('set_expanded:after_start')
 
     def _fit_expanded_height(self, force=False):
         """展开态：按当前宽度重新量内容高度，设成最小高度 —— 布局不能把它压扁。
@@ -10251,6 +10253,27 @@ class TransferDashboard(QWidget):
         except Exception:
             pass
 
+    def _dbg(self, tag):
+        """排查用：设了 PORTPANEL_DASH_DEBUG=1 就把展开状态追加到 data/dash_debug.log。"""
+        if not os.environ.get('PORTPANEL_DASH_DEBUG'):
+            return
+        try:
+            root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            path = os.path.join(root, 'data', 'dash_debug.log')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            lay = self._body.layout()
+            need = self._head.sizeHint().height() + self._body.sizeHint().height()
+            line = ('%s [%s] expanded=%s anim=%s dash=%dx%d minH=%d body_vis=%s body_h=%d maxH=%d lay_en=%s need=%s' % (
+                time.strftime('%H:%M:%S'), tag, self._expanded, self._anim_running(),
+                self.width(), self.height(), self.minimumHeight(),
+                self._body.isVisible(), self._body.height(),
+                self._body.maximumHeight(),
+                (lay.isEnabled() if lay is not None else None), need))
+            with open(path, 'a', encoding='utf-8') as f:
+                f.write(line + chr(10))
+        except Exception:
+            pass
+
     def _anim_running(self):
         try:
             return self._anim.state() == QPropertyAnimation.Running
@@ -10265,11 +10288,13 @@ class TransferDashboard(QWidget):
         展开后只剩一片空白（箭头朝上、表单不见了）。等动画结束由 _on_anim_done 收尾。
         """
         super().resizeEvent(event)
+        self._dbg('resize')
         if getattr(self, '_expanded', False) and not self._anim_running():
             self._fit_expanded_height()
 
     def _ensure_expanded_state(self):
         """保险：展开态若布局仍冻结 / 高度上限没解除，强制收尾（防止面板空白）。"""
+        self._dbg('ensure:enter')
         try:
             if not self._expanded:
                 return
@@ -10287,6 +10312,7 @@ class TransferDashboard(QWidget):
             pass
 
     def _on_anim_done(self):
+        self._dbg('anim_done:enter')
         self._freeze_body_layout(False)
         if self._expanded:
             # 展开完毕：解除高度上限，让内容可随字体/缩放自适应
