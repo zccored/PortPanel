@@ -5214,12 +5214,48 @@ class CsvDataNode(QGraphicsRectItem):
             return
         self.sql_cfgs.setdefault(kind, {})[key] = (text or "").strip()
         self._mark_drawing_dirty()
+        self._schedule_sql_reload()
 
     def _sql_table_changed(self, kind, text):
         if (self.sql_tables.get(kind) or "") == (text or "").strip():
             return
         self.sql_tables[kind] = (text or "").strip()
         self._mark_drawing_dirty()
+        self._update_sql_title()
+        self._schedule_sql_reload()
+
+    def _update_sql_title(self):
+        """数据库表模式下把标题同步成 [Bucket: 类型:表名]（切类型/填表名后不用等重建）。"""
+        try:
+            if self.source_mode != "sql":
+                return
+            lb = getattr(self, "_title_label", None)
+            if lb is None:
+                return
+            k = self.sql_kind or "sqlite"
+            t = self.sql_tables.get(k, "") or "(未选表)"
+            lb.setText("[Bucket:  %s:%s]" % (k, t))
+        except Exception:
+            pass
+
+    def _schedule_sql_reload(self):
+        """防抖：停止输入 ~0.5s 后（或点击按钮后）若可连则重载表头/列行/端口。"""
+        try:
+            from PySide6.QtCore import QTimer
+            self._sql_reload_pending = True
+            QTimer.singleShot(500, self._sql_reload_if_pending)
+        except Exception:
+            pass
+
+    def _sql_reload_if_pending(self):
+        try:
+            if not getattr(self, "_sql_reload_pending", False):
+                return
+            self._sql_reload_pending = False
+            if self.source_mode == "sql" and self._db_active():
+                self._defer_reload()
+        except Exception:
+            pass
 
     def _apply_sql_kind_forms(self):
         cur = self.sql_kind or "sqlite"
@@ -5251,6 +5287,7 @@ class CsvDataNode(QGraphicsRectItem):
         self._apply_sql_kind_forms()
         if _changed:
             self._mark_drawing_dirty()
+            self._update_sql_title()
         if self.source_mode == "sql" and self._db_active():
             self._defer_reload()
 
@@ -5513,6 +5550,8 @@ class CsvDataNode(QGraphicsRectItem):
         ok, info = sql_db.test_connection(kind, dict(self._sql_cfg(kind)))
         self._sql_status.setText(("✅ 连接成功: " if ok else "❌ 失败: ") + str(info)[:200])
         self._relayout_box()
+        if ok:
+            self._schedule_sql_reload()
 
     def _sql_list_tables(self):
         from portpanel.engine import sql_db
