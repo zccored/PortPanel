@@ -5017,6 +5017,7 @@ class CsvDataNode(QGraphicsRectItem):
         self.proxy = QGraphicsProxyWidget(self)
         self.proxy.setWidget(container)
         self.proxy.setPos(2, 2)
+        self._apply_source_mode()
 
         container.adjustSize()
         size = container.size()
@@ -5134,14 +5135,22 @@ class CsvDataNode(QGraphicsRectItem):
         try:
             self.reload_from_file()
         except Exception:
-            pass
+            try:
+                import traceback
+                root = os.path.dirname(os.path.dirname(os.path.dirname(
+                    os.path.abspath(__file__))))
+                with open(os.path.join(root, "data", "bbox_debug.log"), "a",
+                          encoding="utf-8") as f:
+                    import time as _tt
+                    f.write("=== %s ===\n%s\n" % (_tt.strftime("%H:%M:%S"),
+                                                   traceback.format_exc()))
+            except Exception:
+                pass
 
     def _set_source_mode(self, mode):
         new = "sql" if mode == "sql" else "local"
         self.source_mode = new
         self._apply_source_mode()
-        if new == "sql" and not self._db_active():
-            return
         self._defer_reload()
 
     def _apply_source_mode(self):
@@ -5157,15 +5166,18 @@ class CsvDataNode(QGraphicsRectItem):
             self._btn_local.setStyleSheet(on_css if not sql_mode else off_css)
             self._btn_sql.setStyleSheet(on_css if sql_mode else off_css)
         sql_panel = getattr(self, "_sql_panel", None)
-        for ch in self._container.children():
+        for ch in list(self._container.children()):
             if not isinstance(ch, QWidget):
                 continue
-            if ch is sql_panel:
-                ch.setVisible(sql_mode)
-            elif ch is bar or ch is self._title_label:
-                ch.setVisible(True)
-            else:
-                ch.setVisible(not sql_mode)
+            try:
+                if ch is sql_panel:
+                    ch.setVisible(sql_mode)
+                elif ch is bar or ch is self._title_label:
+                    ch.setVisible(True)
+                else:
+                    ch.setVisible(not sql_mode)
+            except Exception:
+                pass
         self._relayout_box()
         try:
             ind = getattr(self, "_src_ind", None)
