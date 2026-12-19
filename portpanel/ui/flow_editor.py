@@ -9900,6 +9900,15 @@ class TransferDashboard(QWidget):
         self._busy = False          # set_expanded 执行中（此时 resizeEvent 不许抢设最小高度）
         self._badge_state = None   # None / 'dflt' / 'mod'（避免每帧重刷样式表）
         self._build()
+        # 固定宽度（按展开后的内容宽度）：收起/展开宽度不再变化 →
+        # 「恢复默认」按钮不会跳位置，右侧贴边面板也不会跟着左右抖
+        try:
+            self._body.setVisible(True)
+            w0 = max(self.sizeHint().width(), self._body.sizeHint().width() + 20)
+            self._body.setVisible(False)
+            self.setFixedWidth(min(max(int(w0), 420), 760))
+        except Exception:
+            pass
         self._bind_mirrors()
         self.set_config(self._cfg, notify=False)
 
