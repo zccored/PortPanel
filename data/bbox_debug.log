@@ -5,3 +5,184 @@
 [21:35:00] _build_ui mode=sql widgets=3 visible=3 rect=294x120 headers=2
 [21:35:00] _set_source_mode -> local
 [21:35:00] _set_source_mode -> sql
+[21:36:21] _build_ui mode=local widgets=24 visible=24 rect=344x425 headers=11
+[21:36:21] _build_ui mode=local widgets=24 visible=24 rect=344x425 headers=11
+[21:36:22] _set_source_mode -> sql
+[21:36:22] _build_ui mode=sql widgets=3 visible=3 rect=294x120 headers=11
+[21:36:36] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:36:36] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:36:37] _set_source_mode -> sql
+[21:36:37] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:37:50] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:37:50] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:37:52] _set_source_mode -> sql
+[21:37:52] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:37:55] _set_source_mode -> local
+[21:37:55] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:37:56] _set_source_mode -> sql
+[21:37:56] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:37:56] _set_source_mode -> local
+[21:37:57] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:37:57] _set_source_mode -> sql
+[21:37:57] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:37:57] _set_source_mode -> local
+[21:37:58] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:37:58] _set_source_mode -> sql
+[21:37:58] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:37:58] _set_source_mode -> local
+[21:37:59] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:37:59] _set_source_mode -> sql
+[21:37:59] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:37:59] _set_source_mode -> local
+[21:37:59] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:00] _set_source_mode -> sql
+[21:38:00] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:00] _set_source_mode -> local
+[21:38:00] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:01] _set_source_mode -> sql
+[21:38:01] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:01] _set_source_mode -> local
+[21:38:01] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:02] _set_source_mode -> sql
+[21:38:02] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:02] _set_source_mode -> local
+[21:38:02] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:03] _set_source_mode -> sql
+[21:38:03] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:04] _set_source_mode -> local
+[21:38:04] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:24] _set_source_mode -> sql
+[21:38:24] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:25] _set_source_mode -> local
+[21:38:25] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:25] _set_source_mode -> sql
+[21:38:25] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:25] _set_source_mode -> local
+[21:38:25] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:26] _set_source_mode -> sql
+[21:38:26] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:35] _set_source_mode -> local
+[21:38:35] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:36] _set_source_mode -> sql
+[21:38:36] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:36] _set_source_mode -> local
+[21:38:36] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:37] _set_source_mode -> sql
+[21:38:37] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:37] _set_source_mode -> local
+[21:38:37] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:38] _set_source_mode -> sql
+[21:38:38] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:38] _set_source_mode -> local
+[21:38:38] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:39] _set_source_mode -> sql
+[21:38:39] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:39] _set_source_mode -> local
+[21:38:39] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:39] _set_source_mode -> sql
+[21:38:40] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:40] _set_source_mode -> local
+[21:38:40] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:40] _set_source_mode -> sql
+[21:38:41] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:38:43] _set_source_mode -> local
+[21:38:43] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:38:44] _set_source_mode -> sql
+[21:38:44] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:22] _set_source_mode -> local
+[21:39:22] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:22] _set_source_mode -> sql
+[21:39:22] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:23] _set_source_mode -> sql
+[21:39:23] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:24] _set_source_mode -> sql
+[21:39:24] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:24] _set_source_mode -> local
+[21:39:24] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:24] _set_source_mode -> sql
+[21:39:24] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:25] _set_source_mode -> sql
+[21:39:25] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:25] _set_source_mode -> sql
+[21:39:25] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:26] _set_source_mode -> sql
+[21:39:26] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:26] _set_source_mode -> local
+[21:39:26] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:26] _set_source_mode -> sql
+[21:39:26] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:27] _set_source_mode -> local
+[21:39:27] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:27] _set_source_mode -> sql
+[21:39:27] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:27] _set_source_mode -> local
+[21:39:27] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:27] _set_source_mode -> sql
+[21:39:27] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:28] _set_source_mode -> sql
+[21:39:28] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:28] _set_source_mode -> local
+[21:39:28] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:29] _set_source_mode -> sql
+[21:39:29] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:29] _set_source_mode -> local
+[21:39:30] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:30] _set_source_mode -> sql
+[21:39:30] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:30] _set_source_mode -> local
+[21:39:30] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:30] _set_source_mode -> sql
+[21:39:30] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:31] _set_source_mode -> local
+[21:39:31] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:31] _set_source_mode -> sql
+[21:39:31] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:39:49] _set_source_mode -> local
+[21:39:49] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:39:55] _set_source_mode -> sql
+[21:39:55] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:40:28] _build_ui mode=local widgets=24 visible=24 rect=344x425 headers=11
+[21:40:28] _build_ui mode=local widgets=24 visible=24 rect=344x425 headers=11
+[21:40:29] _build_ui mode=local widgets=24 visible=24 rect=344x425 headers=11
+[21:40:29] _build_ui mode=local widgets=24 visible=24 rect=344x425 headers=11
+[21:40:29] _build_ui mode=local widgets=24 visible=24 rect=344x425 headers=11
+[21:40:29] _build_ui mode=local widgets=24 visible=24 rect=344x425 headers=11
+[21:40:47] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:40:47] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:40:48] _set_source_mode -> sql
+[21:40:48] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:40:59] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:40:59] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:00] _set_source_mode -> sql
+[21:41:00] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:41:20] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:20] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:21] _set_source_mode -> sql
+[21:41:21] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:41:22] _set_source_mode -> local
+[21:41:22] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:23] _set_source_mode -> sql
+[21:41:23] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:41:24] _set_source_mode -> local
+[21:41:24] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:24] _set_source_mode -> local
+[21:41:24] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:24] _set_source_mode -> sql
+[21:41:24] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:41:24] _set_source_mode -> local
+[21:41:24] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:35] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:35] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:36] _set_source_mode -> sql
+[21:41:36] _build_ui mode=sql widgets=3 visible=3 rect=204x135 headers=11
+[21:41:51] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:51] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:41:52] _set_source_mode -> sql
+[21:41:52] _build_ui mode=sql widgets=3 visible=3 rect=204x153 headers=11
+[21:41:58] _build_ui mode=local widgets=15 visible=15 rect=344x191 headers=2
+[21:41:58] _build_ui mode=local widgets=15 visible=15 rect=344x191 headers=2
+[21:41:58] _build_ui mode=local widgets=15 visible=15 rect=344x191 headers=2
+[21:41:58] _set_source_mode -> sql
+[21:41:58] _build_ui mode=sql widgets=3 visible=3 rect=302x138 headers=2
+[21:41:58] _set_source_mode -> local
+[21:41:58] _set_source_mode -> sql

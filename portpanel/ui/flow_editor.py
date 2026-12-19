@@ -4835,9 +4835,48 @@ class CsvDataNode(QGraphicsRectItem):
         return super().itemChange(change, value)
 
     # ================== UI ==================
+    def _dispose_proxy(self):
+        """销毁旧 proxy。注意 proxy 的 parentItem 是本节点，scene.removeItem 对子项无效
+        （旧 proxy 不会从画面消失 → 与新建的界面叠影），必须先 setParentItem(None) 再 remove。"""
+        p = self.proxy
+        self.proxy = None
+        if p is None:
+            return
+        try:
+            w = p.widget()
+            if w is not None:
+                try:
+                    p.setWidget(None)      # 释放旧控件
+                except Exception:
+                    pass
+                try:
+                    w.deleteLater()
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        try:
+            if p.parentItem() is not None:
+                p.setParentItem(None)
+        except Exception:
+            pass
+        try:
+            sc = p.scene()
+            if sc is not None:
+                sc.removeItem(p)
+        except Exception:
+            pass
+
     def _build_ui(self):
-        if self.proxy and self.scene():
-            self.scene().removeItem(self.proxy)
+        # 先彻底销毁旧的 proxy（否则旧界面残留 → 叠影）
+        self._dispose_proxy()
+        old_proxy = getattr(self, "proxy", None)
+        if old_proxy is not None:
+            try:
+                if old_proxy.scene() is not None:
+                    old_proxy.scene().removeItem(old_proxy)
+            except Exception:
+                pass
             self.proxy = None
 
         container = QWidget()
@@ -5111,6 +5150,14 @@ class CsvDataNode(QGraphicsRectItem):
         self._sql_status.setStyleSheet("color:#8fd; font-size:11px; background:transparent;")
         v.addWidget(self._sql_status)
         self._sql_panel = panel
+        # 面板内的输入框/按钮要显式上色：容器样式（background）会层叠到子控件，不上样式就跟背景同色看不见
+        panel.setStyleSheet(
+            "QLabel { color:#fff; background:transparent; }"
+            "QLineEdit { color:#fff; background:#2a5a8a; border:1px solid #4a8aba;"
+            " border-radius:3px; padding:1px 3px; }"
+            "QPushButton { color:#fff; background:#3a6a9a; border:1px solid #5a8aba;"
+            " border-radius:3px; padding:2px 6px; font-size:11px; }"
+            "QPushButton:hover { background:#4a7aaa; }")
         layout.addWidget(panel)
         self._apply_sql_kind_forms()
 
