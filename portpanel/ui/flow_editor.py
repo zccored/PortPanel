@@ -9887,6 +9887,7 @@ class TransferDashboard(QWidget):
 
     changed = Signal()          # 任一参数被改动（用于 mark_dirty / 待落盘标记）
     _ANIM_MS = 220
+    _dbg_started = False       # 本次进程是否已截断过 dash_debug.log
 
     def __init__(self, host, parent=None):
         super().__init__(parent)
@@ -10180,6 +10181,8 @@ class TransferDashboard(QWidget):
             h = 0
         finally:
             body.setMaximumHeight(old)
+        self._dbg('measure_body -> %d (lay_en=%s)' % (max(1, h),
+                                                       (body.layout().isEnabled() if body.layout() else None)))
         return max(1, h)
 
     def _freeze_body_layout(self, freeze):
@@ -10226,6 +10229,7 @@ class TransferDashboard(QWidget):
                     pass
             return
 
+        self._dbg('set_expanded:start anim %s -> %s' % (start, end))
         self._freeze_body_layout(True)
         self._anim.stop()
         self._anim.setStartValue(max(0, int(start)))
@@ -10233,6 +10237,7 @@ class TransferDashboard(QWidget):
         self._anim.start()
         # 兜底：动画若被系统/窗口事件打断没发 finished，也在 ~1 帧后把状态收干净
         QTimer.singleShot(int(self._ANIM_MS) + 120, self._ensure_expanded_state)
+        QTimer.singleShot(80, lambda: self._dbg('t+80ms'))
         self._dbg('set_expanded:after_start')
 
     def _fit_expanded_height(self, force=False):
@@ -10254,13 +10259,18 @@ class TransferDashboard(QWidget):
             pass
 
     def _dbg(self, tag):
-        """排查用：设了 PORTPANEL_DASH_DEBUG=1 就把展开状态追加到 data/dash_debug.log。"""
-        if not os.environ.get('PORTPANEL_DASH_DEBUG'):
-            return
+        """排查用：把展开状态追加到 data/dash_debug.log（启动首个调用时截断旧日志）。"""
         try:
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
             path = os.path.join(root, 'data', 'dash_debug.log')
             os.makedirs(os.path.dirname(path), exist_ok=True)
+            if not TransferDashboard._dbg_started:
+                TransferDashboard._dbg_started = True
+                try:
+                    with open(path, 'w', encoding='utf-8'):
+                        pass
+                except Exception:
+                    pass
             lay = self._body.layout()
             need = self._head.sizeHint().height() + self._body.sizeHint().height()
             line = ('%s [%s] expanded=%s anim=%s dash=%dx%d minH=%d body_vis=%s body_h=%d maxH=%d lay_en=%s need=%s' % (
