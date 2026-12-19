@@ -4629,6 +4629,14 @@ class CsvDataNode(QGraphicsRectItem):
 
     def _load_headers_and_count(self, path):
         """读取表头和总行数，不加载数据行"""
+        if self._db_active():
+            try:
+                self._db_load_headers_and_count()
+            except Exception:
+                self.headers = ["错误"]
+                self._row_count = 1
+                self._put_dummy_data()
+            return
         if not path or not os.path.exists(path):
             self.headers = ["未加载"]
             self._row_count = 1
@@ -4711,7 +4719,9 @@ class CsvDataNode(QGraphicsRectItem):
         # 加载新块
         ext = os.path.splitext(self.file_path)[1].lower() if self.file_path else ''
         try:
-            if ext == '.csv':
+            if self._db_active():
+                rows = self._load_chunk_sql(chunk_idx)
+            elif ext == '.csv':
                 rows = self._load_chunk_csv(chunk_idx)
             elif ext in ('.xlsx', '.xls'):
                 rows = self._load_chunk_xlsx(chunk_idx)
@@ -4836,7 +4846,11 @@ class CsvDataNode(QGraphicsRectItem):
         layout.setSpacing(2)
 
         # 标题栏
-        fname = os.path.basename(self.file_path) if self.file_path else "未选择文件"
+        if getattr(self, "source_mode", "local") == "sql":
+            _k = self.sql_kind or "sqlite"
+            fname = "%s:%s" % (_k, self.sql_tables.get(_k, "") or "(未选表)")
+        else:
+            fname = os.path.basename(self.file_path) if self.file_path else "未选择文件"
         title = QLabel(f"[Bucket:  {fname}]")
         title.setStyleSheet("font-weight: bold; color: #fff; background: transparent;")
         self._title_label = title          # 输入端口的纵向对齐基准（同 ContainerNode）
@@ -4861,6 +4875,11 @@ class CsvDataNode(QGraphicsRectItem):
         self._btn_sql.clicked.connect(lambda: self._set_source_mode("sql"))
         self._srcbar._css_off = _btn_css_off
         self._srcbar._css_on = _btn_css_on
+        self._src_ind = QFrame(self._srcbar)
+        self._src_ind.setStyleSheet("background:#6ab08a; border:0; border-radius:2px;")
+        self._src_ind.raise_()
+        self._src_ind_init = False
+        self._src_anim = None
         layout.addWidget(self._srcbar)
 
         # 行信息 + 行导航
@@ -5081,10 +5100,22 @@ class CsvDataNode(QGraphicsRectItem):
         if getattr(self, "_sql_kind_btn", None) is not None:
             self._sql_kind_btn.setText(sql_db.DB_KINDS.get(kind, {}).get("label", kind))
         self._apply_sql_kind_forms()
+        if self.source_mode == "sql" and self._db_active():
+            try:
+                self.reload_from_file()
+            except Exception:
+                pass
 
     def _set_source_mode(self, mode):
-        self.source_mode = "sql" if mode == "sql" else "local"
+        new = "sql" if mode == "sql" else "local"
+        self.source_mode = new
         self._apply_source_mode()
+        try:
+            if new == "sql" and not self._db_active():
+                return
+            self.reload_from_file()
+        except Exception:
+            pass
 
     def _apply_source_mode(self):
         if getattr(self, "_container", None) is None:
@@ -5114,6 +5145,168 @@ class CsvDataNode(QGraphicsRectItem):
             self.setRect(0, 0, size.width() + 4, size.height() + 4)
         except Exception:
             pass
+        try:
+            ind = getattr(self, "_src_ind", None)
+            if ind is not None and bar is not None and bar.width() > 8:
+                half = max(1, bar.width() // 2)
+                from PySide6.QtCore import QRect, QPropertyAnimation, QEasingCurve
+                target = QRect(half if sql_mode else 0, max(0, bar.height() - 3), half, 3)
+                if getattr(self, "_src_ind_init", False):
+                    if getattr(self, "_src_anim", None) is None:
+                        self._src_anim = QPropertyAnimation(ind, b"geometry", self)
+                        self._src_anim.setDuration(160)
+                        self._src_anim.setEasingCurve(QEasingCurve.OutCubic)
+                    self._src_anim.stop()
+                    self._src_anim.setStartValue(ind.geometry())
+                    self._src_anim.setEndValue(target)
+                    self._src_anim.start()
+                else:
+                    self._src_ind_init = True
+                    ind.setGeometry(target)
+                ind.raise_()
+        except Exception:
+            pass
+
+    # ================== 数据库表数据读写（SQL 模式接入数据流） ==================
+    def _db_active(self):
+        if getattr(self, "source_mode", "local") != "sql":
+            return False
+        k = self.sql_kind or "sqlite"
+        return bool((self.sql_tables.get(k, "") or "").strip())
+
+    def _db_cfg(self):
+        k = self.sql_kind or "sqlite"
+        return k, dict(self._sql_cfg(k)), (self.sql_tables.get(k, "") or "").strip()
+
+    @staticmethod
+    def _db_quote(kind, name):
+        if kind == "mysql":
+            return "`" + str(name).replace("`", "``") + "`"
+        if kind == "sqlserver":
+            return "[" + str(name).replace("]", "]]") + "]"
+        return '"' + str(name).replace('"', '""') + '"'
+
+    def _db_load_headers_and_count(self):
+        from portpanel.engine import sql_db
+        kind, cfg, table = self._db_cfg()
+        q = self._db_quote(kind, table)
+        conn, dialect = sql_db.connect(kind, cfg)
+        cur = conn.cursor()
+        try:
+            cur.execute(("SELECT TOP 1 * FROM %s" % q) if dialect == "sqlserver"
+                        else ("SELECT * FROM %s LIMIT 1" % q))
+            cols = [d[0] for d in (cur.description or [])]
+        finally:
+            try:
+                cur.close()
+            except Exception:
+                pass
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT COUNT(*) FROM %s" % q)
+            n = int((cur.fetchone() or [0])[0] or 0)
+        finally:
+            try:
+                cur.close()
+            except Exception:
+                pass
+        self.headers = [str(c) for c in cols]
+        self._row_count = n
+        if self._row_count <= 0:
+            self._row_count = 1
+            self._put_dummy_data()
+
+    def _load_chunk_sql(self, chunk_idx):
+        from portpanel.engine import sql_db
+        kind, cfg, table = self._db_cfg()
+        q = self._db_quote(kind, table)
+        start = self._chunk_start(chunk_idx)
+        end = self._chunk_end(chunk_idx)
+        n = max(1, end - start)
+        if kind == "sqlserver":
+            sql = ("SELECT * FROM %s ORDER BY (SELECT NULL) OFFSET %d ROWS FETCH NEXT %d ROWS ONLY"
+                   % (q, start, n))
+        else:
+            sql = "SELECT * FROM %s LIMIT %d OFFSET %d" % (q, n, start)
+        cols, rows, _tr = sql_db.run_query(kind, cfg, sql, limit=n + 5)
+        hs = [str(c) for c in (cols or self.headers)]
+        out = []
+        for r in rows:
+            out.append({hs[i] if i < len(hs) else str(i):
+                        str(self._cell_text(v)) for i, v in enumerate(r)})
+        return out
+
+    def _sql_ingest(self, payload, source_label=""):
+        """SQL 模式：上游 JSON → 写入数据库表（upsert/append/replace/refresh）。"""
+        from portpanel.engine import sql_db
+        if self._ingest_depth > 0:
+            return (False, "正在写入中，已忽略重复触发")
+        rows = self._extract_rows(payload)
+        if not rows:
+            self._set_ingest_status("⚠ 上游数据里没有可写入的键值行")
+            return (False, "无可写入的行")
+        try:
+            kind, cfg, table = self._db_cfg()
+        except Exception as exc:
+            return (False, str(exc)[:120])
+        if self.ingest_mode == "refresh":
+            self.reload_from_file()
+            txt = "🔄 已重新读取 %s:%s（共 %d 行）" % (kind, table, self._row_count)
+            self._set_ingest_status(txt)
+            return (True, txt)
+        self._ingest_depth += 1
+        try:
+            q = self._db_quote(kind, table)
+            conn, dialect = sql_db.connect(kind, cfg)
+            cur = conn.cursor()
+            ph = "?" if dialect in ("sqlite", "sqlserver") else "%s"
+            cols = list(self.headers or [])
+            for r in rows:
+                for kk in r.keys():
+                    if kk not in cols:
+                        cur.execute("ALTER TABLE %s ADD COLUMN %s TEXT" % (q, self._db_quote(kind, kk)))
+                        cols.append(kk)
+            if self.ingest_mode == "replace":
+                cur.execute("DELETE FROM %s" % q)
+            key = (self.key_column or "").strip() or (self._detect_key_column(cols) or "")
+            n = 0
+            for r in rows:
+                if self.ingest_mode == "upsert" and key and key in r:
+                    cur.execute("SELECT COUNT(*) FROM %s WHERE %s = %s" % (q, self._db_quote(kind, key), ph),
+                                (self._cell_text(r.get(key)),))
+                    exists = int((cur.fetchone() or [0])[0] or 0) > 0
+                    if exists:
+                        use = [c for c in cols if c in r]
+                        sets = ", ".join("%s = %s" % (self._db_quote(kind, c), ph) for c in use)
+                        cur.execute("UPDATE %s SET %s WHERE %s = %s" % (q, sets, self._db_quote(kind, key), ph),
+                                    tuple([self._cell_text(r.get(c, "")) for c in use] + [self._cell_text(r.get(key))]))
+                        n += 1
+                        continue
+                use = [c for c in cols if c in r]
+                if not use:
+                    continue
+                cur.execute("INSERT INTO %s (%s) VALUES (%s)" % (
+                    q, ", ".join(self._db_quote(kind, c) for c in use),
+                    ", ".join([ph] * len(use))),
+                    tuple(self._cell_text(r.get(c, "")) for c in use))
+                n += 1
+            try:
+                conn.commit()
+            except Exception:
+                pass
+            try:
+                cur.close()
+            except Exception:
+                pass
+            self.reload_from_file()
+            txt = "💾 已写入 %s 表 %d 行（%s）" % (table, n, source_label or self.ingest_mode)
+            self._set_ingest_status(txt)
+            return (True, txt)
+        except Exception as exc:
+            self._set_ingest_status("⚠ 写入数据库失败: %s" % str(exc)[:120])
+            return (False, str(exc)[:200])
+        finally:
+            self._ingest_depth = max(0, self._ingest_depth - 1)
 
     def _sql_test(self):
         from portpanel.engine import sql_db
@@ -5542,6 +5735,8 @@ class CsvDataNode(QGraphicsRectItem):
     def ingest_json(self, payload, source_label=''):
         """上游元素框把一份 JSON 结果送进本表：按写入模式落盘 + 刷新显示。
         返回 (ok, 摘要)。任何异常都不外抛，避免打断数据流。"""
+        if self._db_active():
+            return self._sql_ingest(payload, source_label)
         if self._ingest_depth > 0:
             return (False, '正在写入中，已忽略重复触发')
         if not self.file_path:
