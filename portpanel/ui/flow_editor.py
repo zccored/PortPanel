@@ -10590,7 +10590,7 @@ class FlowEditorDialog(QDialog):
             _gb().armedChanged.connect(lambda _n: self._refresh_breakpoint_btn())
         except Exception:
             pass
-        self.btn_breakpoints.setText("断点 0")
+        self.btn_breakpoints.setText("○ 断点 0")
         self.btn_breakpoints.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.btn_breakpoints.setToolTip("已开启的断点数量；点击打开断点/实时报文面板")
         self.btn_breakpoints.setStyleSheet(
@@ -16597,10 +16597,14 @@ class FlowEditorDialog(QDialog):
         try:
             # 注意：n=0 时不能再去 % n —— '○ 断点 0' 里没有占位符，
             # 会抛 TypeError 被下面的 except 吞掉，表现为“关掉断点后按钮还显示 ● 1”。
-            self.btn_breakpoints.setText(('断点 %d' % n) if n else '断点 0')
-            _mini = getattr(self, '_mini_toolbar_qss', '')
+            self.btn_breakpoints.setText(('● 断点 %d' % n) if n else '○ 断点 0')
             self.btn_breakpoints.setStyleSheet(
-                _mini + (" QToolButton { color:#ff9b9b; }" if n else ""))
+                ("QToolButton { background:#3a1e1e; color:#ffb3b3;"
+                 "border:1px solid #e05252; border-radius:3px; padding:4px 8px;"
+                 "font-size:11px; }") if n else
+                ("QToolButton { background:transparent; color:#e0a0a0;"
+                 "border:1px solid #5a3a3a; border-radius:3px; padding:4px 8px;"
+                 "font-size:11px; } QToolButton:hover { background:#3a1e1e; }"))
         except Exception:
             pass
 
@@ -16609,12 +16613,16 @@ class FlowEditorDialog(QDialog):
         import re
         from PySide6.QtWidgets import QPushButton, QToolButton
         mini = (
-            "QPushButton, QToolButton { background: transparent; border: none;"
-            " border-radius: 4px; padding: 2px 6px; color: #93a1b1; font-size: 12px; }"
-            " QPushButton:hover, QToolButton:hover { background: rgba(255,255,255,16);"
-            " color: #e6edf5; }"
-            " QPushButton:pressed, QToolButton:pressed { background: rgba(255,255,255,30); }"
-            " QToolButton:checked { color: #7cc4ff; }"
+            "QPushButton, QToolButton { background: rgba(255,255,255,10);"
+            " border: 1px solid rgba(255,255,255,24);"
+            " border-bottom: 2px solid rgba(0,0,0,110);"
+            " border-radius: 4px; padding: 2px 7px; color: #a9b6c4; font-size: 12px; }"
+            " QPushButton:hover, QToolButton:hover { background: rgba(90,170,255,44);"
+            " border-color: rgba(90,170,255,130); color: #eaf2ff; }"
+            " QPushButton:pressed, QToolButton:pressed { background: rgba(90,170,255,72);"
+            " border-bottom: 1px solid rgba(0,0,0,110); padding-top: 3px; }"
+            " QToolButton:checked { background: rgba(90,170,255,55);"
+            " border-color: #4a90d9; color: #bfe0ff; }"
             " QToolButton::menu-indicator { image: none; width: 0px; }"
         )
         self._mini_toolbar_qss = mini
@@ -16622,8 +16630,8 @@ class FlowEditorDialog(QDialog):
             w = tb_layout.itemAt(i).widget()
             if not isinstance(w, (QPushButton, QToolButton)):
                 continue
-            if w is self.btn_breakpoints:
-                w.setStyleSheet(mini)          # 文字由 _refresh_breakpoints_btn 维护
+            # 这三个保留原样式（带 emoji 的彩色块）：执行 / 断点 N / 下载完成→图库检索
+            if w in (self.btn_run, self.btn_breakpoints, self.btn_handoff):
                 continue
             txt = re.sub(r'^[^A-Za-z0-9\u4e00-\u9fff]+', '', (w.text() or '')).strip()
             if txt:
