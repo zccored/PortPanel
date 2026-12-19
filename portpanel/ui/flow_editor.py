@@ -10217,6 +10217,12 @@ class TransferDashboard(QWidget):
             self._body.setVisible(on)
             if on:
                 self._freeze_body_layout(False)
+                self._fit_expanded_height()
+            else:
+                try:
+                    self.setMinimumHeight(0)
+                except Exception:
+                    pass
             return
 
         self._freeze_body_layout(True)
@@ -10224,6 +10230,23 @@ class TransferDashboard(QWidget):
         self._anim.setStartValue(max(0, int(start)))
         self._anim.setEndValue(max(0, int(end)))
         self._anim.start()
+
+    def _fit_expanded_height(self):
+        """展开态：按当前宽度重新量内容高度，设成最小高度 —— 布局不能把它压扁。"""
+        try:
+            lay = self._body.layout()
+            if lay is not None:
+                lay.activate()
+            need = self._head.sizeHint().height() + self._body.sizeHint().height()
+            self.setMinimumHeight(max(0, int(need)))
+        except Exception:
+            pass
+
+    def resizeEvent(self, event):           # noqa: N802 (Qt 命名)
+        """窗口缩小/放大后重新适配：窄了正文会换行、需要更高，不能沿用旧高度。"""
+        super().resizeEvent(event)
+        if getattr(self, '_expanded', False):
+            self._fit_expanded_height()
 
     def _on_anim_done(self):
         self._freeze_body_layout(False)
@@ -10236,8 +10259,13 @@ class TransferDashboard(QWidget):
                     lay.activate()
             except Exception:
                 pass
+            self._fit_expanded_height()
         else:
             self._body.setVisible(False)
+            try:
+                self.setMinimumHeight(0)
+            except Exception:
+                pass
 
     def is_expanded(self):
         return self._expanded
