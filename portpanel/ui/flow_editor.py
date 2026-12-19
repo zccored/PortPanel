@@ -9900,15 +9900,15 @@ class TransferDashboard(QWidget):
         self._busy = False          # set_expanded 执行中（此时 resizeEvent 不许抢设最小高度）
         self._badge_state = None   # None / 'dflt' / 'mod'（避免每帧重刷样式表）
         self._build()
-        # 固定宽度（按展开后的内容宽度）：收起/展开宽度不再变化 →
-        # 「恢复默认」按钮不会跳位置，右侧贴边面板也不会跟着左右抖
+        # 记下「展开态内容宽度」（本机 642）：sizeHint 固定返回它 →
+        # 收起/展开宽度不变（按钮不跳、右侧不抖）；窗口变窄时布局仍会把它压到可用宽度（自适应）
         try:
             self._body.setVisible(True)
             w0 = max(self.sizeHint().width(), self._body.sizeHint().width() + 20)
             self._body.setVisible(False)
-            self.setFixedWidth(min(max(int(w0), 420), 760))
+            self._wide_w = min(max(int(w0), 420), 760)
         except Exception:
-            pass
+            self._wide_w = 0
         self._bind_mirrors()
         self.set_config(self._cfg, notify=False)
 
@@ -10276,6 +10276,15 @@ class TransferDashboard(QWidget):
             self.setMinimumHeight(max(0, int(need)))
         except Exception:
             pass
+
+    def sizeHint(self):                     # noqa: N802 (Qt 命名)
+        """宽度恒为展开态内容宽（_wide_w）—— 开合不改宽；窗口更窄时由布局压到可用宽度。"""
+        try:
+            base = super().sizeHint()
+            w = getattr(self, '_wide_w', 0) or base.width()
+            return QSize(max(int(w), base.width()), base.height())
+        except Exception:
+            return super().sizeHint()
 
     def _dbg(self, tag):
         """排查用：设 PORTPANEL_DASH_DEBUG=1 时把展开状态写入 data/dash_debug.log。"""
