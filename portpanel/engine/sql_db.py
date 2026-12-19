@@ -58,6 +58,17 @@ def _key(kind, cfg):
     return (kind, tuple(sorted((k, str(v)) for k, v in (cfg or {}).items())))
 
 
+def _check_ascii(cfg, keys):
+    """连接参数里有非 ASCII 字符（中文输入法全角/中文）→ 给出明确提示，
+    否则 pymysql 在握手阶段会用 latin-1 编码报 cryptic 的 codec 错误。"""
+    for k in keys:
+        v = str(cfg.get(k, "") or "")
+        bad = [ch for ch in v if ord(ch) > 127]
+        if bad:
+            raise ValueError("字段 %s 含非 ASCII 字符（可能中文输入法打成了全角/中文）：%r"
+                             "，请改成英文半角" % (k, v[:20]))
+
+
 def _open(kind, cfg):
     kind = (kind or 'sqlite').lower()
     cfg = cfg or {}
@@ -73,6 +84,7 @@ def _open(kind, cfg):
         conn.row_factory = None
         return conn, 'sqlite'
     if kind == 'mysql':
+        _check_ascii(cfg, ('host', 'user', 'password', 'database'))
         try:
             import pymysql
         except Exception as exc:
@@ -86,6 +98,7 @@ def _open(kind, cfg):
                                connect_timeout=6)
         return conn, 'mysql'
     if kind == 'postgresql':
+        _check_ascii(cfg, ('host', 'user', 'password', 'database'))
         try:
             import psycopg2
         except Exception as exc:
@@ -99,6 +112,7 @@ def _open(kind, cfg):
         conn.autocommit = True
         return conn, 'postgresql'
     if kind == 'sqlserver':
+        _check_ascii(cfg, ('host', 'user', 'password', 'database', 'driver'))
         try:
             import pyodbc
         except Exception as exc:

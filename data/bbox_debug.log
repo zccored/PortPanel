@@ -269,3 +269,14 @@
 [21:57:59] _build_ui mode=sql widgets=3 visible=3 rect=302x138 headers=2
 [21:57:59] _set_source_mode -> local
 [21:57:59] _set_source_mode -> sql
+[21:58:30] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:58:30] _build_ui mode=local widgets=24 visible=24 rect=246x451 headers=11
+[21:58:33] _set_source_mode -> sql
+[21:58:33] _build_ui mode=sql widgets=3 visible=3 rect=204x153 headers=11
+[22:00:22] _build_ui mode=local widgets=15 visible=15 rect=344x191 headers=2
+[22:00:22] _build_ui mode=local widgets=15 visible=15 rect=344x191 headers=2
+[22:00:22] _build_ui mode=local widgets=15 visible=15 rect=344x191 headers=2
+[22:00:22] _set_source_mode -> sql
+[22:00:22] _build_ui mode=sql widgets=3 visible=3 rect=302x138 headers=2
+[22:00:22] _set_source_mode -> local
+[22:00:22] _set_source_mode -> sql
