@@ -5868,7 +5868,19 @@ class CsvDataNode(QGraphicsRectItem):
             self._sync_downstream()
         except Exception:
             pass
+        self._notify_hover_refresh()
         self.update()
+
+    def _notify_hover_refresh(self):
+        """数据/来源变了 → 若悬停 SVG 框正展示本节点，立刻重绘（实时感知）。"""
+        try:
+            sc = self.scene()
+            for v in (sc.views() if sc is not None else []):
+                fn = getattr(v, 'refresh_hover_for', None)
+                if fn is not None:
+                    fn(self)
+        except Exception:
+            pass
 
     def ingest_json(self, payload, source_label=''):
         """上游元素框把一份 JSON 结果送进本表：按写入模式落盘 + 刷新显示。
@@ -9129,8 +9141,13 @@ class NodeView(QGraphicsView):
             add('out', C['output'], '文件', '下载流 → 下游容器', item.outputPort)
 
         elif isinstance(item, CsvDataNode):
+            _sqlmode = getattr(item, "source_mode", "local") == "sql"
+            _k = getattr(item, "sql_kind", "sqlite") or "sqlite"
+            _tb = (getattr(item, "sql_tables", {}) or {}).get(_k, "") or "(未选表)"
             add('in', C['input'], 'ingest',
-                f'上游写入 · 共 {getattr(item, "_row_count", 0)} 行', item.inputPort)
+                (f'数据库表 {_k}:{_tb} · 共 {getattr(item, "_row_count", 0)} 行'
+                 if _sqlmode else f'上游写入 · 共 {getattr(item, "_row_count", 0)} 行'),
+                item.inputPort)
             for h in list(getattr(item, 'headers', None) or []):
                 try:
                     v = item.get_current_value(h)
@@ -9399,8 +9416,13 @@ class NodeView(QGraphicsView):
             tok['processed'] = _hover_escape(
                 _hover_truncate(getattr(item, 'processed_data', '') or '', 22))
         elif isinstance(item, CsvDataNode):
-            tok['file'] = _hover_escape(_hover_truncate(
-                os.path.basename(getattr(item, 'file_path', '') or '') or '未选择文件', 24))
+            if getattr(item, "source_mode", "local") == "sql":
+                _k = getattr(item, "sql_kind", "sqlite") or "sqlite"
+                _tb = (getattr(item, "sql_tables", {}) or {}).get(_k, "") or "(未选表)"
+                tok['file'] = _hover_escape(_hover_truncate(f'{_k}:{_tb}', 24))
+            else:
+                tok['file'] = _hover_escape(_hover_truncate(
+                    os.path.basename(getattr(item, 'file_path', '') or '') or '未选择文件', 24))
             tok['rows'] = str(getattr(item, '_row_count', 0))
             tok['row'] = str((getattr(item, 'current_row', 0) or 0) + 1)
             hs = getattr(item, 'headers', None) or []
@@ -9712,7 +9734,29 @@ class NodeView(QGraphicsView):
             return
         super().mouseMoveEvent(event)
 
+    def _refresh_hover_if_shown(self):
+        """重绘当前展示中的 SVG 悬停框（节点状态变了 → 松开鼠标 / 收到通知时刷新）。"""
+        try:
+            if (getattr(self, '_hover_stage', 0) >= 3 and self._hover_item is not None
+                    and self._hover_tip is not None and self._hover_tip.isVisible()):
+                pm = self._render_svg_pixmap(self._hover_item)
+                if pm is not None:
+                    self._hover_pixmap = pm
+                    tip = self._hover_tip
+                    tip.expand_to(tip.x(), tip.y(), pm.width() + 20, pm.height() + 20, pm)
+        except Exception:
+            pass
+
+    def refresh_hover_for(self, item):
+        try:
+            if self._hover_item is item:
+                self._refresh_hover_if_shown()
+        except Exception:
+            pass
+
     def mouseReleaseEvent(self, event):
+        if getattr(self, '_hover_stage', 0) >= 3:
+            self._refresh_hover_if_shown()
         if self._connecting:
             self._stop_edge_scroll()
             scene_pos = self.mapToScene(event.pos())
