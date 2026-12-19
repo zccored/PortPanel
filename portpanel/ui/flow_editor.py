@@ -40,6 +40,7 @@ from portpanel.ui.image_source import (APIConfigDialog, ImageSourceConfigDialog,
                                CookieImportDialog, describe_cookie,
                                describe_headers_sent, env_status_text,
                                reload_env_from_system)
+from portpanel.ui.sql_db_node import SQLDatabaseNode  # SQL/表格数据库框
 
 # ================= 加强 HTTP 请求（支持 curl_cffi 回退） =================
 try:
@@ -11241,17 +11242,12 @@ class FlowEditorDialog(QDialog):
                 self._add_api_node(src, ep)
 
     def _on_add_db_clicked(self):
-        """添加数据库节点（CSV/XLSX）"""
-        file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择数据库文件", "",
-            "数据文件 (*.csv *.xlsx *.xls);;CSV 文件 (*.csv);;Excel 文件 (*.xlsx *.xls);;所有文件 (*.*)"
-        )
-        if not file_path:
-            return
-        node = CsvDataNode(file_path)
+        """添加数据库框（青绿色新样式）：双击它选「本地表单」或「数据库表（SQL）」。"""
+        node = SQLDatabaseNode()
         self.scene.add_node(node)
         center = self.view.mapToScene(self.view.viewport().rect().center())
-        node.setPos(center.x() - node.rect().width()/2, center.y() - node.rect().height()/2)
+        node.setPos(center.x() - node.rect().width() / 2, center.y() - node.rect().height() / 2)
+        self.api_log_text.append('🗃 已添加数据库框：双击它选择「本地表单」或「数据库表（SQL）」')
 
     def _on_add_container_clicked(self):
         """添加容器框节点"""
@@ -11773,7 +11769,7 @@ class FlowEditorDialog(QDialog):
 
         # 未知节点保护：端口节点（P3）等新类型目前由 tools/run_port_flow.py 执行，
         # 编辑器还没有画布渲染。**直接拒绝加载**，避免「静默丢节点 + 覆盖保存」。
-        _known = {'APINode', 'CsvDataNode', 'DataProcessNode', 'ContainerNode',
+        _known = {'APINode', 'CsvDataNode', 'SQLDatabaseNode', 'DataProcessNode', 'ContainerNode',
                   'StepperNode', 'SiteParserNode', 'ImageNode', 'ClassNode',
                   'PortNode', 'SwitchNode'}
         _unknown = sorted({str(n.get('type')) for n in (data.get('nodes') or [])
@@ -12795,7 +12791,9 @@ class FlowEditorDialog(QDialog):
 
         for node in self.scene.nodes:
             nd = {'type': type(node).__name__, 'pos_x': node.pos().x(), 'pos_y': node.pos().y()}
-            if isinstance(node, APINode):
+            if type(node).__name__ == 'SQLDatabaseNode':
+                nd.update(node.to_dict())
+            elif isinstance(node, APINode):
                 nd.update({
                     'method': node.method,
                     'url_path': node.url_path,
@@ -13118,7 +13116,9 @@ class FlowEditorDialog(QDialog):
         nodes_data = []
         for node in sel_nodes:
             nd = {'type': type(node).__name__, 'pos_x': node.pos().x(), 'pos_y': node.pos().y()}
-            if isinstance(node, APINode):
+            if type(node).__name__ == 'SQLDatabaseNode':
+                nd.update(node.to_dict())
+            elif isinstance(node, APINode):
                 nd.update({
                     'method': node.method,
                     'url_path': node.url_path,
@@ -13337,6 +13337,9 @@ class FlowEditorDialog(QDialog):
                                   or infer_body_kind(node.body, node.headers))
                 node.result_json = ndata.get('result_json')
                 node.paginate = ndata.get('paginate') or None
+                return node
+            elif typ == 'SQLDatabaseNode':
+                node = SQLDatabaseNode.from_dict(ndata)
                 return node
             elif typ == 'CsvDataNode':
                 fp = ndata.get('file_path', '')
