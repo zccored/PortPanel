@@ -96,7 +96,7 @@ def test_storage_demo_creates_csv_and_dir():
 def test_nine_chapters_and_continuous():
     """10 章齐全（含第 4 章输出树拖数据），且「一口气学完」入口存在。"""
     from portpanel.ui.tutorial_chain import start_continuous
-    assert len(tut.CHAPTERS) == 10
+    assert len(tut.CHAPTERS) == 11
     assert callable(start_continuous)
     keys = [k for _f, _t, k in tut.CHAPTERS]
     for k in ('workflow', 'gate', 'industrial'):

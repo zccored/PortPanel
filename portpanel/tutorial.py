@@ -24,6 +24,7 @@ CHAPTERS = [
     ('08-full-workflow.md',  '第 8 章 · 完整工作流实战：列表→详情→落盘', 'workflow'),
     ('09-logic-gate.md',     '第 9 章 · 逻辑门：给流程加条件闸门', 'gate'),
     ('10-industrial.md',     '第 10 章 · Alpha 工业线：Modbus/PROFINET/WebSocket', 'industrial'),
+    ('11-bundle.md',         '第 11 章 · 图纸压缩包：导出 / 导入 / 拖入', 'bundle'),
 ]
 
 
@@ -171,6 +172,11 @@ def build_demo(key: str) -> dict | None:
                           'base_url': 'https://jsonplaceholder.typicode.com',
                           'endpoints': []}
         return {'version': 1, 'nodes': [api], 'connections': [], 'classes': []}
+
+    if key == 'bundle':
+        return {'version': 1, 'nodes': [
+            _api((320, 160), '/api/items', [_param('page', '1')]),
+        ], 'connections': [], 'classes': []}
 
     if key == 'storage':
         return {'version': 1, 'nodes': [

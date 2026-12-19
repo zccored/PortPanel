@@ -43,6 +43,7 @@ def build_steps(chapter_file: str, dlg) -> List[TourStep]:
         '04': _steps_drag,          # 新：输出树拖数据
         '05': _steps_04, '06': _steps_05, '07': _steps_06,
         '08': _steps_07, '09': _steps_08, '10': _steps_09,
+        '11': _steps_11,
     }.get(prefix)
     return fn(dlg) if fn else []
 
@@ -579,4 +580,45 @@ def _steps_09(dlg) -> List[TourStep]:
                        '<b>心跳同步</b>可暂停 / 单次放行 / 恢复，用来模拟设备在线状态。<br><br>'
                        '试试点 <b>▶ 执行</b>：日志里会打印端口的启停与帧收发情况。'),
                  anchor='below'),
+    ]
+
+
+# ---------------- 第 11 章：图纸压缩包 ----------------
+
+def _steps_11(dlg) -> List[TourStep]:
+    return [
+        TourStep(key='t11-why',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='第 11 章 · 把图纸连 json 一起打包发给别人',
+                 body=('一张图纸可以导出成一个 <b>.zip 压缩包</b>：<br>'
+                       '· <code>&lt;图纸名&gt;.wbt</code> —— 图纸本体<br>'
+                       '· <code>portpanel_bundle.json</code> —— 清单（格式/版本/图纸名/时间）<br><br>'
+                       '导入压缩包时会先<b>校验内容结构</b>，夹带可执行文件直接拒收。'),
+                 anchor='right'),
+
+        TourStep(key='t11-export',
+                 target=lambda: getattr(dlg, 'flow_list', None),
+                 title='导出：右键图纸 → 「📦 导出压缩包…」',
+                 body=('在左侧「📁 已保存流程图」里 <b>右键</b> 任意一张图纸 → '
+                       '选 <b>「📦 导出压缩包…」</b> → 选位置保存成 .zip。<br><br>'
+                       '不用去文件夹里翻 .wbt —— 右键哪张就导哪张。'),
+                 anchor='right'),
+
+        TourStep(key='t11-import',
+                 target=lambda: getattr(dlg, 'btn_import_drawing', None),
+                 title='导入：点「⇪ 导入图纸」选 .wbt 或 .zip',
+                 body=('点 <b>⇪ 导入图纸</b>，文件选择框可以选 <code>*.wbt</code> 或 <code>*.zip</code>。<br><br>'
+                       '选 zip 时会先校验：只允许 <code>.wbt</code> / <code>.json</code>，'
+                       '出现 .exe/.bat/.ps1 等 → 整包拒绝并说明原因；'
+                       '也拒绝 .. 路径、符号链接、超大文件。'),
+                 anchor='below'),
+
+        TourStep(key='t11-drop',
+                 target=lambda: getattr(dlg, 'view', None),
+                 title='也可以把 zip 直接拖进画布',
+                 body=('从资源管理器把 <b>.zip 拖到画布上松手</b>，和在「导入图纸」里选它效果一样：<br>'
+                       '· 通过校验 → 导入，图纸进「已保存流程图」<br>'
+                       '· 不通过 → 弹「压缩包校验失败」，什么都不写盘<br><br>'
+                       '你自己试：右键任意图纸导出 zip → 再拖回来导入。'),
+                 anchor='right'),
     ]
