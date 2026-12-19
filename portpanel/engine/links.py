@@ -71,7 +71,10 @@ def _form(kind):
 def probe(kind: str, cfg: dict, timeout: float = 6.0):
     """连通性探测：返回 (True, 说明) 或 (False, 错误说明)；方式未实现也返回 False。"""
     kind = str(kind).lower()
-    spec = _form(kind)
+    try:
+        spec = _form(kind)
+    except LinkError as exc:
+        return False, str(exc)
     if not spec.get('available'):
         return False, '未实现/不可用：%s（%s）' % (spec.get('label'), spec.get('note', ''))
     cfg = cfg or {}
