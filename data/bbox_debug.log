@@ -1,0 +1,7 @@
+[21:35:00] _build_ui mode=local widgets=15 visible=15 rect=344x191 headers=2
+[21:35:00] _build_ui mode=local widgets=15 visible=15 rect=344x191 headers=2
+[21:35:00] _build_ui mode=local widgets=15 visible=15 rect=344x191 headers=2
+[21:35:00] _set_source_mode -> sql
+[21:35:00] _build_ui mode=sql widgets=3 visible=3 rect=294x120 headers=2
+[21:35:00] _set_source_mode -> local
+[21:35:00] _set_source_mode -> sql

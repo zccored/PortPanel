@@ -5034,6 +5034,18 @@ class CsvDataNode(QGraphicsRectItem):
         container.adjustSize()
         size = container.size()
         self.setRect(0, 0, size.width() + 4, size.height() + 4)
+        try:
+            import time as _tt
+            _ch = [c for c in container.children() if isinstance(c, QWidget)]
+            with open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+                    os.path.abspath(__file__)))), "data", "bbox_debug.log"), "a",
+                    encoding="utf-8") as _f:
+                _f.write("[%s] _build_ui mode=%s widgets=%d visible=%d rect=%dx%d headers=%d\n" % (
+                    _tt.strftime("%H:%M:%S"), self.source_mode, len(_ch),
+                    sum(1 for c in _ch if c.isVisible()), int(self.rect().width()),
+                    int(self.rect().height()), len(self.headers)))
+        except Exception:
+            pass
 
     # ================== 数据来源：本地表单 ⇄ 数据库表 ==================
     def _sql_cfg(self, kind=None):
@@ -5162,6 +5174,14 @@ class CsvDataNode(QGraphicsRectItem):
     def _set_source_mode(self, mode):
         new = "sql" if mode == "sql" else "local"
         self.source_mode = new
+        try:
+            import time as _tt
+            with open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+                    os.path.abspath(__file__)))), "data", "bbox_debug.log"), "a",
+                    encoding="utf-8") as _f:
+                _f.write("[%s] _set_source_mode -> %s\n" % (_tt.strftime("%H:%M:%S"), new))
+        except Exception:
+            pass
         self._apply_source_mode()
         self._defer_reload()
 
