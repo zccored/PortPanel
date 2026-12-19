@@ -10233,8 +10233,12 @@ class TransferDashboard(QWidget):
 
     def _fit_expanded_height(self):
         """展开态：按当前宽度重新量内容高度，设成最小高度 —— 布局不能把它压扁。"""
+        if self._anim_running():
+            return
         try:
             lay = self._body.layout()
+            if lay is not None and not lay.isEnabled():
+                lay.setEnabled(True)      # 保险：别在布局冻结状态下量尺寸
             if lay is not None:
                 lay.activate()
             need = self._head.sizeHint().height() + self._body.sizeHint().height()
@@ -10242,10 +10246,21 @@ class TransferDashboard(QWidget):
         except Exception:
             pass
 
+    def _anim_running(self):
+        try:
+            return self._anim.state() == QPropertyAnimation.Running
+        except Exception:
+            return False
+
     def resizeEvent(self, event):           # noqa: N802 (Qt 命名)
-        """窗口缩小/放大后重新适配：窄了正文会换行、需要更高，不能沿用旧高度。"""
+        """窗口缩小/放大后重新适配：窄了正文会换行、需要更高，不能沿用旧高度。
+
+        ⚠ 动画期间（子布局被冻结、maximumHeight 正被动画驱动）绝不能插手：
+        那时 activate()/setMinimumHeight() 会把布局卡死在『禁用』状态 —— 表现为
+        展开后只剩一片空白（箭头朝上、表单不见了）。等动画结束由 _on_anim_done 收尾。
+        """
         super().resizeEvent(event)
-        if getattr(self, '_expanded', False):
+        if getattr(self, '_expanded', False) and not self._anim_running():
             self._fit_expanded_height()
 
     def _on_anim_done(self):
