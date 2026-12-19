@@ -9897,6 +9897,7 @@ class TransferDashboard(QWidget):
         self._mirrors = {}      # key -> 工具栏上的镜像控件
         self._syncing = False
         self._expanded = False
+        self._busy = False          # set_expanded 执行中（此时 resizeEvent 不许抢设最小高度）
         self._badge_state = None   # None / 'dflt' / 'mod'（避免每帧重刷样式表）
         self._build()
         self._bind_mirrors()
@@ -10203,6 +10204,7 @@ class TransferDashboard(QWidget):
         self._dbg('set_expanded:enter on=%s animate=%s' % (on, animate))
         on = bool(on)
         self._expanded = on
+        self._busy = True
         self._arrow.setText('▲' if on else '▼')
 
         if on:
@@ -10214,6 +10216,11 @@ class TransferDashboard(QWidget):
             # 前面 99.9% 的时间都花在内容高度之上（布局把它钳到内容高度，看起来
             # 一动不动），真正可见的收缩只剩最后一两帧 —— 表现为"收回没动画"。
             start, end = self._body.height(), 0
+            # 收起时先把最小高度放开，面板高度才能跟着 body 一起缩回去
+            try:
+                self.setMinimumHeight(0)
+            except Exception:
+                pass
 
         if not animate:
             self._anim.stop()
@@ -10227,14 +10234,17 @@ class TransferDashboard(QWidget):
                     self.setMinimumHeight(0)
                 except Exception:
                     pass
+            self._busy = False
             return
 
         self._dbg('set_expanded:start anim %s -> %s' % (start, end))
-        self._freeze_body_layout(True)
+        # 不冻结子布局：冻结时子控件几何不更新，动画途中面板是空白，播完才“啪”地出现内容
+        self._freeze_body_layout(False)
         self._anim.stop()
         self._anim.setStartValue(max(0, int(start)))
         self._anim.setEndValue(max(0, int(end)))
         self._anim.start()
+        self._busy = False
         # 兜底：动画若被系统/窗口事件打断没发 finished，也在 ~1 帧后把状态收干净
         QTimer.singleShot(int(self._ANIM_MS) + 120, self._ensure_expanded_state)
         QTimer.singleShot(80, lambda: self._dbg('t+80ms'))
@@ -10259,7 +10269,9 @@ class TransferDashboard(QWidget):
             pass
 
     def _dbg(self, tag):
-        """排查用：把展开状态追加到 data/dash_debug.log（启动首个调用时截断旧日志）。"""
+        """排查用：设 PORTPANEL_DASH_DEBUG=1 时把展开状态写入 data/dash_debug.log。"""
+        if not os.environ.get('PORTPANEL_DASH_DEBUG'):
+            return
         try:
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
             path = os.path.join(root, 'data', 'dash_debug.log')
@@ -10299,7 +10311,8 @@ class TransferDashboard(QWidget):
         """
         super().resizeEvent(event)
         self._dbg('resize')
-        if getattr(self, '_expanded', False) and not self._anim_running():
+        if (getattr(self, '_expanded', False) and not self._anim_running()
+                and not getattr(self, '_busy', False)):
             self._fit_expanded_height()
 
     def _ensure_expanded_state(self):
