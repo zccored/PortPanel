@@ -5101,11 +5101,8 @@ class CsvDataNode(QGraphicsRectItem):
         row = QHBoxLayout()
         row.addWidget(QLabel("类型:"))
         self._sql_kind_btn = QPushButton(sql_db.DB_KINDS.get(self.sql_kind, {}).get("label", self.sql_kind))
-        menu = QMenu(self._sql_kind_btn)
-        for k, spec in sql_db.DB_KINDS.items():
-            act = menu.addAction(spec["label"])
-            act.triggered.connect(lambda _=False, kk=k: self._set_sql_kind(kk))
-        self._sql_kind_btn.setMenu(menu)
+        # 注意：proxy 里 QPushButton.setMenu() 弹不出来（同 QComboBox）→ 用 clicked + menu.exec() 的既有写法
+        self._sql_kind_btn.clicked.connect(self._on_sql_kind_clicked)
         row.addWidget(self._sql_kind_btn, 1)
         v.addLayout(row)
 
@@ -5166,6 +5163,21 @@ class CsvDataNode(QGraphicsRectItem):
         for k, fw in getattr(self, "_sql_forms", {}).items():
             fw.setVisible(k == cur)
         self._relayout_box()
+
+    def _on_sql_kind_clicked(self):
+        """点「类型」按钮：弹出菜单（QMenu.exec(mapToGlobal)，同 写入/主键列 的做法）。"""
+        from portpanel.engine import sql_db
+        btn = getattr(self, "_sql_kind_btn", None)
+        if btn is None:
+            return
+        try:
+            menu = QMenu(btn)
+            for k, spec in sql_db.DB_KINDS.items():
+                act = menu.addAction(spec["label"])
+                act.triggered.connect(lambda _=False, kk=k: self._set_sql_kind(kk))
+            menu.exec(btn.mapToGlobal(btn.rect().bottomLeft()))
+        except Exception:
+            pass
 
     def _set_sql_kind(self, kind):
         self.sql_kind = kind
