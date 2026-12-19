@@ -5093,6 +5093,7 @@ class CsvDataNode(QGraphicsRectItem):
         cur = self.sql_kind or "sqlite"
         for k, fw in getattr(self, "_sql_forms", {}).items():
             fw.setVisible(k == cur)
+        self._relayout_box()
 
     def _set_sql_kind(self, kind):
         self.sql_kind = kind
@@ -5101,21 +5102,47 @@ class CsvDataNode(QGraphicsRectItem):
             self._sql_kind_btn.setText(sql_db.DB_KINDS.get(kind, {}).get("label", kind))
         self._apply_sql_kind_forms()
         if self.source_mode == "sql" and self._db_active():
-            try:
-                self.reload_from_file()
-            except Exception:
-                pass
+            self._defer_reload()
+
+    def _relayout_box(self):
+        """容器尺寸变了 → 同步 proxy 尺寸与节点 rect（避免旧内容残留/叠影）。"""
+        try:
+            c = self._container
+            if c is None:
+                return
+            c.adjustSize()
+            sz = c.size()
+            if getattr(self, "proxy", None) is not None:
+                try:
+                    self.proxy.resize(sz)
+                except Exception:
+                    pass
+            self.setRect(0, 0, sz.width() + 4, sz.height() + 4)
+            self.update()
+        except Exception:
+            pass
+
+    def _defer_reload(self):
+        """延后到事件循环里 reload：菜单 action / 按钮点击的回调里重建 UI 会删掉发起者控件 → 崩溃。"""
+        try:
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(0, self._deferred_reload)
+        except Exception:
+            pass
+
+    def _deferred_reload(self):
+        try:
+            self.reload_from_file()
+        except Exception:
+            pass
 
     def _set_source_mode(self, mode):
         new = "sql" if mode == "sql" else "local"
         self.source_mode = new
         self._apply_source_mode()
-        try:
-            if new == "sql" and not self._db_active():
-                return
-            self.reload_from_file()
-        except Exception:
-            pass
+        if new == "sql" and not self._db_active():
+            return
+        self._defer_reload()
 
     def _apply_source_mode(self):
         if getattr(self, "_container", None) is None:
@@ -5139,12 +5166,7 @@ class CsvDataNode(QGraphicsRectItem):
                 ch.setVisible(True)
             else:
                 ch.setVisible(not sql_mode)
-        try:
-            self._container.adjustSize()
-            size = self._container.size()
-            self.setRect(0, 0, size.width() + 4, size.height() + 4)
-        except Exception:
-            pass
+        self._relayout_box()
         try:
             ind = getattr(self, "_src_ind", None)
             if ind is not None and bar is not None and bar.width() > 8:
@@ -5152,14 +5174,19 @@ class CsvDataNode(QGraphicsRectItem):
                 from PySide6.QtCore import QRect, QPropertyAnimation, QEasingCurve
                 target = QRect(half if sql_mode else 0, max(0, bar.height() - 3), half, 3)
                 if getattr(self, "_src_ind_init", False):
-                    if getattr(self, "_src_anim", None) is None:
-                        self._src_anim = QPropertyAnimation(ind, b"geometry", self)
-                        self._src_anim.setDuration(160)
-                        self._src_anim.setEasingCurve(QEasingCurve.OutCubic)
-                    self._src_anim.stop()
-                    self._src_anim.setStartValue(ind.geometry())
-                    self._src_anim.setEndValue(target)
-                    self._src_anim.start()
+                    try:
+                        anim = getattr(self, "_src_anim", None)
+                        if anim is None:
+                            anim = QPropertyAnimation(ind, b"geometry")
+                            anim.setDuration(160)
+                            anim.setEasingCurve(QEasingCurve.OutCubic)
+                            self._src_anim = anim
+                        anim.stop()
+                        anim.setStartValue(ind.geometry())
+                        anim.setEndValue(target)
+                        anim.start()
+                    except Exception:
+                        ind.setGeometry(target)
                 else:
                     self._src_ind_init = True
                     ind.setGeometry(target)
