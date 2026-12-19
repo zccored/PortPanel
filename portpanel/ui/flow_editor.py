@@ -5124,15 +5124,15 @@ class CsvDataNode(QGraphicsRectItem):
                 ed = QLineEdit(str(cfg.get(key, default) or ""))
                 if secret:
                     ed.setEchoMode(QLineEdit.Password)
-                ed.textChanged.connect(lambda t, kk=k, ky=key: self.sql_cfgs.setdefault(kk, {}).__setitem__(ky, t.strip()))
-                ed.editingFinished.connect(lambda kk=k, ky=key, e=ed: self.sql_cfgs.setdefault(kk, {}).__setitem__(ky, e.text().strip()))
+                ed.textChanged.connect(lambda t, kk=k, ky=key: self._sql_field_changed(kk, ky, t))
+                ed.editingFinished.connect(lambda kk=k, ky=key, e=ed: self._sql_field_changed(kk, ky, e.text()))
                 cfg.setdefault(key, ed.text())
                 r.addWidget(ed, 1)
                 fl.addLayout(r)
             r = QHBoxLayout()
             r.addWidget(QLabel("表名:"))
             ted = QLineEdit(self.sql_tables.get(k, ""))
-            ted.textChanged.connect(lambda t, kk=k: self.sql_tables.__setitem__(kk, t.strip()))
+            ted.textChanged.connect(lambda t, kk=k: self._sql_table_changed(kk, t))
             r.addWidget(ted, 1)
             fl.addLayout(r)
             self._sql_forms[k] = fw
@@ -5209,6 +5209,18 @@ class CsvDataNode(QGraphicsRectItem):
         self._sql_rows.append(status)
         self._ingest_status_label = status
 
+    def _sql_field_changed(self, kind, key, text):
+        if (self.sql_cfgs.setdefault(kind, {}).get(key) or "") == (text or "").strip():
+            return
+        self.sql_cfgs.setdefault(kind, {})[key] = (text or "").strip()
+        self._mark_drawing_dirty()
+
+    def _sql_table_changed(self, kind, text):
+        if (self.sql_tables.get(kind) or "") == (text or "").strip():
+            return
+        self.sql_tables[kind] = (text or "").strip()
+        self._mark_drawing_dirty()
+
     def _apply_sql_kind_forms(self):
         cur = self.sql_kind or "sqlite"
         for k, fw in getattr(self, "_sql_forms", {}).items():
@@ -5231,11 +5243,14 @@ class CsvDataNode(QGraphicsRectItem):
             pass
 
     def _set_sql_kind(self, kind):
+        _changed = (kind != (self.sql_kind or ""))
         self.sql_kind = kind
         from portpanel.engine import sql_db
         if getattr(self, "_sql_kind_btn", None) is not None:
             self._sql_kind_btn.setText(sql_db.DB_KINDS.get(kind, {}).get("label", kind))
         self._apply_sql_kind_forms()
+        if _changed:
+            self._mark_drawing_dirty()
         if self.source_mode == "sql" and self._db_active():
             self._defer_reload()
 
@@ -5283,6 +5298,7 @@ class CsvDataNode(QGraphicsRectItem):
 
     def _set_source_mode(self, mode):
         new = "sql" if mode == "sql" else "local"
+        _changed = (new != (self.source_mode or "local"))
         self.source_mode = new
         try:
             import time as _tt
@@ -5293,6 +5309,8 @@ class CsvDataNode(QGraphicsRectItem):
         except Exception:
             pass
         self._apply_source_mode()
+        if _changed:
+            self._mark_drawing_dirty()
         self._defer_reload()
 
     def _apply_source_mode(self):
@@ -5923,6 +5941,15 @@ class CsvDataNode(QGraphicsRectItem):
             pass
         self._notify_hover_refresh()
         self.update()
+
+    def _mark_drawing_dirty(self):
+        """数据库框内容被改动 → 通知图纸标脏（tab 变黄字斜体）。"""
+        try:
+            sc = self.scene()
+            if sc is not None and hasattr(sc, "_save_undo"):
+                sc._save_undo()
+        except Exception:
+            pass
 
     def _notify_hover_refresh(self):
         """数据/来源变了 → 若悬停 SVG 框正展示本节点，立刻重绘（实时感知）。"""
