@@ -29,13 +29,24 @@ def test_db_kinds_describe_fields():
         assert 'host' in names and 'port' in names and 'user' in names and 'password' in names
 
 
-def test_node_roundtrip():
-    from portpanel.ui.sql_db_node import SQLDatabaseNode
-    n = SQLDatabaseNode()
-    n.set_sql('mysql', {'host': 'h', 'port': '3306', 'user': 'u', 'password': 'p', 'database': 'd'}, 'items')
-    d = n.to_dict()
-    n2 = SQLDatabaseNode.from_dict(d)
-    assert n2.mode == 'sql' and n2.kind == 'mysql' and n2.table == 'items'
-    assert n2.config['host'] == 'h'
-    n.set_local('C:/tmp/a.csv')
-    assert n.to_dict()['mode'] == 'local' and n.to_dict()['file_path'] == 'C:/tmp/a.csv'
+def test_db_box_inline_toggle(tmp_path):
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from portpanel.ui.flow_editor import CsvDataNode
+    p = os.path.join(str(tmp_path), 'a.csv')
+    open(p, 'w', encoding='utf-8').write('id,name' + chr(10) + '1,aa' + chr(10) + '2,bb')
+    n = CsvDataNode(p)
+    assert n.source_mode == 'local'
+    assert n._sql_panel.isVisible() is False or n._sql_panel.isHidden()
+    n._set_source_mode('sql')
+    assert n.source_mode == 'sql'
+    n._set_sql_kind('mysql')
+    n._sql_forms and n._sql_forms['mysql']
+    n.sql_cfgs['mysql']['host'] = '1.2.3.4'
+    n.sql_tables['mysql'] = 't1'
+    n._set_sql_kind('sqlite')
+    n._set_source_mode('local')
+    n._set_source_mode('sql')
+    n._set_sql_kind('mysql')
+    assert n.sql_cfgs['mysql']['host'] == '1.2.3.4'
+    assert n.sql_tables['mysql'] == 't1'

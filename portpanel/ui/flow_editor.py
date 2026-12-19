@@ -40,7 +40,6 @@ from portpanel.ui.image_source import (APIConfigDialog, ImageSourceConfigDialog,
                                CookieImportDialog, describe_cookie,
                                describe_headers_sent, env_status_text,
                                reload_env_from_system)
-from portpanel.ui.sql_db_node import SQLDatabaseNode  # SQL/表格数据库框
 
 # ================= 加强 HTTP 请求（支持 curl_cffi 回退） =================
 try:
@@ -4566,6 +4565,14 @@ class CsvDataNode(QGraphicsRectItem):
         self.setZValue(2)
 
         self.file_path = file_path
+        # ---------- 数据来源：本地表单 ⇄ 数据库表 ----------
+        self.source_mode = "local"     # "local" 本地表单 | "sql" 数据库表
+        self.sql_kind = "sqlite"       # 当前 SQL 类型
+        self.sql_cfgs = {}             # {类型: {字段: 值}} —— 每种类型各自保存，切类型不丢
+        self.sql_tables = {}           # {类型: 表名}
+        self._container = None
+        self._sql_panel = None
+        self._sql_forms = {}
         self.headers = []              # 表头列表
         self._row_count = 0            # 文件总行数
         self.current_row = 0           # 当前行索引
@@ -4835,6 +4842,27 @@ class CsvDataNode(QGraphicsRectItem):
         self._title_label = title          # 输入端口的纵向对齐基准（同 ContainerNode）
         layout.addWidget(title)
 
+        # ---------- 数据来源切换条（本地表单 ⇄ 数据库表） ----------
+        self._srcbar = QWidget()
+        _sbl = QHBoxLayout(self._srcbar)
+        _sbl.setContentsMargins(0, 0, 0, 0)
+        _sbl.setSpacing(2)
+        _btn_css_off = ("QPushButton { color:#9cc; background:#2a4a6a; border:1px solid #4a7a9a;"
+                        " border-radius:3px; padding:1px 6px; font-size:11px; }"
+                        " QPushButton:hover { background:#3a5a7a; }")
+        _btn_css_on = ("QPushButton { color:#fff; background:#3a7a5a; border:1px solid #6ab08a;"
+                       " border-radius:3px; padding:1px 6px; font-size:11px; font-weight:bold; }")
+        self._btn_local = QPushButton("本地表单")
+        self._btn_sql = QPushButton("数据库表")
+        for _b in (self._btn_local, self._btn_sql):
+            _b.setCheckable(True)
+            _sbl.addWidget(_b, 1)
+        self._btn_local.clicked.connect(lambda: self._set_source_mode("local"))
+        self._btn_sql.clicked.connect(lambda: self._set_source_mode("sql"))
+        self._srcbar._css_off = _btn_css_off
+        self._srcbar._css_on = _btn_css_on
+        layout.addWidget(self._srcbar)
+
         # 行信息 + 行导航
         nav_layout = QHBoxLayout()
         row_info = QLabel(f"共 {self._row_count} 行 · 当前第 {self.current_row + 1} 行")
@@ -4963,6 +4991,9 @@ class CsvDataNode(QGraphicsRectItem):
             "color: #8fd; font-size: 11px; background: transparent;")
         layout.addWidget(self._ingest_status_label)
 
+        self._container = container
+        self._build_sql_panel(layout)
+        self._apply_source_mode()
         container.setStyleSheet("background: rgba(40, 80, 120, 220); border-radius: 4px; color: white;")
         self.proxy = QGraphicsProxyWidget(self)
         self.proxy.setWidget(container)
@@ -4971,6 +5002,133 @@ class CsvDataNode(QGraphicsRectItem):
         container.adjustSize()
         size = container.size()
         self.setRect(0, 0, size.width() + 4, size.height() + 4)
+
+    # ================== 数据来源：本地表单 ⇄ 数据库表 ==================
+    def _sql_cfg(self, kind=None):
+        k = kind or self.sql_kind or "sqlite"
+        return self.sql_cfgs.setdefault(k, {})
+
+    def _build_sql_panel(self, layout):
+        """内嵌的 SQL 配置面板（QGraphicsProxyWidget 里 QComboBox 弹窗不可用 → QPushButton+QMenu）。"""
+        from portpanel.engine import sql_db
+        panel = QWidget()
+        v = QVBoxLayout(panel)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(2)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("类型:"))
+        self._sql_kind_btn = QPushButton(sql_db.DB_KINDS.get(self.sql_kind, {}).get("label", self.sql_kind))
+        menu = QMenu(self._sql_kind_btn)
+        for k, spec in sql_db.DB_KINDS.items():
+            act = menu.addAction(spec["label"])
+            act.triggered.connect(lambda _=False, kk=k: self._set_sql_kind(kk))
+        self._sql_kind_btn.setMenu(menu)
+        row.addWidget(self._sql_kind_btn, 1)
+        v.addLayout(row)
+
+        self._sql_forms = {}
+        for k, spec in sql_db.DB_KINDS.items():
+            fw = QWidget()
+            fl = QVBoxLayout(fw)
+            fl.setContentsMargins(0, 0, 0, 0)
+            fl.setSpacing(2)
+            cfg = self.sql_cfgs.setdefault(k, {})
+            for key, label, default, ftype, secret in spec.get("fields", []):
+                r = QHBoxLayout()
+                r.addWidget(QLabel(label + ":"))
+                ed = QLineEdit(str(cfg.get(key, default) or ""))
+                if secret:
+                    ed.setEchoMode(QLineEdit.Password)
+                ed.textChanged.connect(lambda t, kk=k, ky=key: self.sql_cfgs.setdefault(kk, {}).__setitem__(ky, t.strip()))
+                ed.editingFinished.connect(lambda kk=k, ky=key, e=ed: self.sql_cfgs.setdefault(kk, {}).__setitem__(ky, e.text().strip()))
+                cfg.setdefault(key, ed.text())
+                r.addWidget(ed, 1)
+                fl.addLayout(r)
+            r = QHBoxLayout()
+            r.addWidget(QLabel("表名:"))
+            ted = QLineEdit(self.sql_tables.get(k, ""))
+            ted.textChanged.connect(lambda t, kk=k: self.sql_tables.__setitem__(kk, t.strip()))
+            r.addWidget(ted, 1)
+            fl.addLayout(r)
+            self._sql_forms[k] = fw
+            v.addWidget(fw)
+
+        btns = QHBoxLayout()
+        b_test = QPushButton("测试连接")
+        b_test.clicked.connect(self._sql_test)
+        b_list = QPushButton("列出表")
+        b_list.clicked.connect(self._sql_list_tables)
+        btns.addWidget(b_test)
+        btns.addWidget(b_list)
+        btns.addStretch()
+        v.addLayout(btns)
+        self._sql_status = QLabel("")
+        self._sql_status.setWordWrap(True)
+        self._sql_status.setStyleSheet("color:#8fd; font-size:11px; background:transparent;")
+        v.addWidget(self._sql_status)
+        self._sql_panel = panel
+        layout.addWidget(panel)
+        self._apply_sql_kind_forms()
+
+    def _apply_sql_kind_forms(self):
+        cur = self.sql_kind or "sqlite"
+        for k, fw in getattr(self, "_sql_forms", {}).items():
+            fw.setVisible(k == cur)
+
+    def _set_sql_kind(self, kind):
+        self.sql_kind = kind
+        from portpanel.engine import sql_db
+        if getattr(self, "_sql_kind_btn", None) is not None:
+            self._sql_kind_btn.setText(sql_db.DB_KINDS.get(kind, {}).get("label", kind))
+        self._apply_sql_kind_forms()
+
+    def _set_source_mode(self, mode):
+        self.source_mode = "sql" if mode == "sql" else "local"
+        self._apply_source_mode()
+
+    def _apply_source_mode(self):
+        if getattr(self, "_container", None) is None:
+            return
+        sql_mode = self.source_mode == "sql"
+        bar = getattr(self, "_srcbar", None)
+        if bar is not None and getattr(self, "_btn_local", None) is not None:
+            on_css = getattr(bar, "_css_on", "")
+            off_css = getattr(bar, "_css_off", "")
+            self._btn_local.setChecked(not sql_mode)
+            self._btn_sql.setChecked(sql_mode)
+            self._btn_local.setStyleSheet(on_css if not sql_mode else off_css)
+            self._btn_sql.setStyleSheet(on_css if sql_mode else off_css)
+        sql_panel = getattr(self, "_sql_panel", None)
+        for ch in self._container.children():
+            if not isinstance(ch, QWidget):
+                continue
+            if ch is sql_panel:
+                ch.setVisible(sql_mode)
+            elif ch is bar or ch is self._title_label:
+                ch.setVisible(True)
+            else:
+                ch.setVisible(not sql_mode)
+        try:
+            self._container.adjustSize()
+            size = self._container.size()
+            self.setRect(0, 0, size.width() + 4, size.height() + 4)
+        except Exception:
+            pass
+
+    def _sql_test(self):
+        from portpanel.engine import sql_db
+        kind = self.sql_kind or "sqlite"
+        ok, info = sql_db.test_connection(kind, dict(self._sql_cfg(kind)))
+        self._sql_status.setText(("✅ 连接成功: " if ok else "❌ 失败: ") + str(info)[:200])
+
+    def _sql_list_tables(self):
+        from portpanel.engine import sql_db
+        kind = self.sql_kind or "sqlite"
+        try:
+            ts = sql_db.list_tables(kind, dict(self._sql_cfg(kind)))
+            self._sql_status.setText("表: " + ("、".join(ts) if ts else "(空)"))
+        except Exception as exc:
+            self._sql_status.setText("读取失败: %s" % str(exc)[:160])
 
     def _show_row_picker(self, header):
         """点击 ▼ 按钮 → 弹出独立对话框，显示该列所有值供选择（支持分块懒加载）"""
@@ -11242,12 +11400,17 @@ class FlowEditorDialog(QDialog):
                 self._add_api_node(src, ep)
 
     def _on_add_db_clicked(self):
-        """添加数据库框（青绿色新样式）：双击它选「本地表单」或「数据库表（SQL）」。"""
-        node = SQLDatabaseNode()
+        """添加数据库节点（CSV/XLSX）——框内可切换「本地表单 / 数据库表」"""
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "选择数据库文件", "",
+            "数据文件 (*.csv *.xlsx *.xls);;CSV 文件 (*.csv);;Excel 文件 (*.xlsx *.xls);;所有文件 (*.*)"
+        )
+        if not file_path:
+            return
+        node = CsvDataNode(file_path)
         self.scene.add_node(node)
         center = self.view.mapToScene(self.view.viewport().rect().center())
-        node.setPos(center.x() - node.rect().width() / 2, center.y() - node.rect().height() / 2)
-        self.api_log_text.append('🗃 已添加数据库框：双击它选择「本地表单」或「数据库表（SQL）」')
+        node.setPos(center.x() - node.rect().width()/2, center.y() - node.rect().height()/2)
 
     def _on_add_container_clicked(self):
         """添加容器框节点"""
@@ -12816,6 +12979,10 @@ class FlowEditorDialog(QDialog):
             elif type(node).__name__ == 'SwitchNode':
                 nd.update(node.to_dict())
             elif isinstance(node, CsvDataNode):
+                nd['source_mode'] = getattr(node, 'source_mode', 'local')
+                nd['sql_kind'] = getattr(node, 'sql_kind', 'sqlite')
+                nd['sql_cfgs'] = {k: dict(v) for k, v in (getattr(node, 'sql_cfgs', {}) or {}).items()}
+                nd['sql_tables'] = dict(getattr(node, 'sql_tables', {}) or {})
                 nd.update({
                     'file_path': node.file_path,
                     'current_row': node.current_row,
@@ -13136,6 +13303,10 @@ class FlowEditorDialog(QDialog):
                     ],
                 })
             elif isinstance(node, CsvDataNode):
+                nd['source_mode'] = getattr(node, 'source_mode', 'local')
+                nd['sql_kind'] = getattr(node, 'sql_kind', 'sqlite')
+                nd['sql_cfgs'] = {k: dict(v) for k, v in (getattr(node, 'sql_cfgs', {}) or {}).items()}
+                nd['sql_tables'] = dict(getattr(node, 'sql_tables', {}) or {})
                 nd.update({
                     'file_path': node.file_path,
                     'current_row': node.current_row,
@@ -13347,6 +13518,15 @@ class FlowEditorDialog(QDialog):
                     warnings.append(f"⚠ 数据文件不存在: {os.path.basename(fp)}\n  对应 CSV 节点已移除")
                     return None
                 node = CsvDataNode(fp)
+                try:
+                    node.source_mode = ndata.get('source_mode', 'local') or 'local'
+                    node.sql_kind = ndata.get('sql_kind', 'sqlite') or 'sqlite'
+                    node.sql_cfgs = dict(ndata.get('sql_cfgs') or {})
+                    node.sql_tables = dict(ndata.get('sql_tables') or {})
+                    node._set_sql_kind(node.sql_kind)
+                    node._apply_source_mode()
+                except Exception:
+                    pass
                 node.current_row = ndata.get('current_row', 0)
                 node.start_row = ndata.get('start_row', 0)
                 # 输入端写入设置：老 .wbt 没有这两键 → 保持默认（upsert / 自动探测）
