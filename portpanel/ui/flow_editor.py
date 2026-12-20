@@ -16360,6 +16360,10 @@ class FlowEditorDialog(QDialog):
                 return stem[32:]
             if stem.isdigit():
                 return stem
+            # 哈希命名的文件（pawchive 等 64 位 sha256 / 32 位 md5）不能从尾部数字猜 mid：
+            # 否则会把 `...b036450.jpeg` 的尾部 `036450` 当成作者 id → 同一个作者被拆成一堆数字文件夹
+            if len(stem) >= 32 and all(c in '0123456789abcdefABCDEF' for c in stem):
+                return ''
             m = re.search(r'(\d{5,})$', stem)
             if m:
                 return m.group(1)
