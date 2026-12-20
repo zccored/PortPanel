@@ -25,6 +25,8 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
 
 
 def _app():
@@ -145,13 +147,100 @@ def cmd_sign(args) -> int:
 
 
 def cmd_run(args) -> int:
+    """headless 跑整张图纸：阻塞到跑完（或 --max-seconds 到点取消），打印 JSON 摘要。
+
+    一句调用：  python -m portpanel.cli run 图纸.wbt
+    自动化用：  python -m portpanel.cli run 图纸.wbt --max-seconds 1800 --out run.json --log run.log
+    退出码：0 跑完；1 出错；2 加载/分组问题；4 被 --max-seconds 取消。
+    """
+    import re
+    import time
+
     dlg = _load(args.drawing)
     if not hasattr(dlg, 'run_flow'):
         print('该画板版本不支持 run')
         return 2
-    dlg.run_flow()
-    print('run_flow 已触发（GUI 版为阻塞执行；CLI 建议用 exec 单节点）')
-    return 0
+
+    # 捕获画板日志（同时保留原来的 append 行为，GUI 里的日志框照常）
+    lines = []
+    try:
+        _orig_append = dlg.api_log_text.append
+
+        def _append(text):
+            _orig_append(text)
+            lines.append(str(text))
+
+        dlg.api_log_text.append = _append
+    except Exception:
+        pass
+
+    # 已检测到的可执行分组
+    groups = []
+    try:
+        groups = [(g[0], len(g[1])) for g in dlg._build_group_tree(1, False)]
+    except Exception:
+        pass
+    if not groups:
+        print(json.dumps({'ok': False, 'stage': 'groups', 'error': '未检测到可执行分组'},
+                         ensure_ascii=False))
+        return 2
+
+    state = {'cancelled': False}
+    if getattr(args, 'max_seconds', 0) and args.max_seconds > 0:
+        try:
+            from PySide6.QtCore import QTimer
+
+            def _cancel():
+                state['cancelled'] = True
+                dlg._inner_cancel = True
+
+            QTimer.singleShot(int(args.max_seconds * 1000), _cancel)
+            QTimer.singleShot(int(args.max_seconds * 1000) + 20000, lambda: os._exit(3))
+        except Exception:
+            pass
+
+    t0 = time.time()
+    err = ''
+    try:
+        dlg.run_flow()
+    except Exception as exc:  # noqa: BLE001
+        err = str(exc)[:300]
+    elapsed = round(time.time() - t0, 1)
+
+    joined = '\n'.join(lines)
+    reqs = len(re.findall(r'▶ 请求 \[[^\]]+\]: \w+ \S+', joined))
+    fails = joined.count('✕ 请求失败')
+    summary = {
+        'ok': (not err) and (not state['cancelled']),
+        'drawing': os.path.basename(args.drawing),
+        'groups': groups,
+        'seconds': elapsed,
+        'requests': reqs,
+        'request_failures': fails,
+        'cancelled': state['cancelled'],
+    }
+    if err:
+        summary['error'] = err
+    if getattr(args, 'log', ''):
+        try:
+            with open(args.log, 'w', encoding='utf-8') as fh:
+                fh.write(joined)
+            summary['log'] = args.log
+        except Exception:
+            pass
+    if getattr(args, 'out', ''):
+        try:
+            with open(args.out, 'w', encoding='utf-8') as fh:
+                json.dump(summary, fh, ensure_ascii=False, indent=2)
+            summary['out'] = args.out
+        except Exception:
+            pass
+    if getattr(args, 'verbose', False):
+        sys.stderr.write(joined + '\n')
+    print(json.dumps(summary, ensure_ascii=False))
+    if state['cancelled']:
+        return 4
+    return 0 if not err else 1
 
 
 def main(argv=None) -> int:
@@ -175,8 +264,13 @@ def main(argv=None) -> int:
     p.add_argument('--query', required=True)
     p.set_defaults(func=cmd_sign)
 
-    p = sub.add_parser('run', help='整图执行（GUI 引擎）')
+    p = sub.add_parser('run', help='headless 跑整张图纸（不开 GUI）')
     p.add_argument('drawing')
+    p.add_argument('--max-seconds', type=float, default=0,
+                   help='0=跑到自然结束；>0 到点取消（_inner_cancel）')
+    p.add_argument('--out', default='', help='把 JSON 摘要另存到文件')
+    p.add_argument('--log', default='', help='把画板日志写到文件')
+    p.add_argument('--verbose', action='store_true', help='日志同时打到 stderr')
     p.set_defaults(func=cmd_run)
 
     args = ap.parse_args(argv)
