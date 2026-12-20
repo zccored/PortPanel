@@ -76,7 +76,41 @@ def _qt_message_handler(mode, context, message):
 qInstallMessageHandler(_qt_message_handler)
 
 
+def _run_cli(argv) -> int:
+    """带参数调用 = 走 CLI（headless），不打开 GUI。
+
+    打包后的 exe 是窗口子系统（无控制台），所以先从父进程（cmd/PowerShell）接管控制台，
+    这样 `端口画板.exe run 图纸.wbt` 的 JSON 摘要才能显示出来。
+    """
+    try:
+        if sys.platform == "win32" and getattr(sys, "frozen", False):
+            import ctypes
+            import msvcrt
+            _k32 = ctypes.windll.kernel32
+            _h = _k32.GetStdHandle(-11)               # STD_OUTPUT_HANDLE
+            _ok = False
+            try:
+                if _h not in (0, -1) and _k32.GetFileType(_h) != 0:   # 控制台/管道/文件句柄可用
+                    _fd = msvcrt.open_osfhandle(_h, 0)
+                    sys.stdout = os.fdopen(_fd, "w", encoding="utf-8", errors="replace", buffering=1)
+                    sys.stderr = sys.stdout
+                    _ok = True
+            except Exception:
+                _ok = False
+            if not _ok:
+                # 没有可用 stdout 句柄（比如从资源管理器直接启动）→ 接管父 cmd 的控制台
+                if _k32.AttachConsole(-1):
+                    sys.stdout = open("CONOUT$", "w", encoding="utf-8", errors="replace")
+                    sys.stderr = sys.stdout
+    except Exception:
+        pass
+    from portpanel.cli import main as _cli_main
+    return _cli_main(argv)
+
+
 def main() -> int:
+    if sys.argv[1:]:
+        return _run_cli(sys.argv[1:])
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("端口画板")
     app.setApplicationDisplayName("端口画板")

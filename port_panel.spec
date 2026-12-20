@@ -90,7 +90,7 @@ hiddenimports = [
     'PySide6.QtSvg', 'PySide6.QtSvgWidgets', 'PySide6.QtNetwork',
     'PySide6.QtPrintSupport',
     # 本项目的包内模块（拆包后按全限定名；不少是延迟 import，静态分析追不到）
-    'portpanel', 'portpanel.core', 'portpanel.engine',
+    'portpanel', 'portpanel.core', 'portpanel.engine', 'portpanel.cli',   # 打包版 CLI：端口画板.exe run 图纸.wbt
     'portpanel.integration.theme', 'portpanel.integration.logger',
     'portpanel.integration.secure_store', 'portpanel.integration.aliyun_client',
     # 本机 UI 偏好（A1 悬停详情总闸）：函数内 import + try/except 包着 ——

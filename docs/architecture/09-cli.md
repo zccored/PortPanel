@@ -33,6 +33,27 @@ python -m portpanel.cli run 图纸.wbt --verbose          # 日志同时打到 s
 
 ---
 
+## 1.1 打包版（端口画板.exe）同样能当 CLI 用
+
+打包后的 `端口画板.exe`（`W:\ImageSearchPackage\画板\端口画板.exe`）：
+
+- **不带参数** 双击/运行 → 正常打开 GUI（行为不变）；
+- **带参数** → 走 CLI（headless，不弹窗），参数与 `python -m portpanel.cli` 完全一样：
+
+```bat
+端口画板.exe run 图纸.wbt --max-seconds 600 --out run.json --log run.log
+端口画板.exe nodes 图纸.wbt --json
+端口画板.exe exec 图纸.wbt --match /api/items
+```
+
+说明：exe 是窗口子系统（本来没有控制台），`port_panel.py::_run_cli` 会用
+`AttachConsole(-1)` 接管父进程（cmd/PowerShell）的控制台，所以 JSON 摘要能正常打到
+stdout；从「资源管理器双击带参数」不会显示文字（没人给控制台），自动化请从 cmd /
+subprocess 调用。注意：打包版 stdout 里可能混有 Qt offscreen 的
+ 之类提示行，**解析摘要请取最后一行 JSON**。图纸/配置在 `<包目录>\_internal\data\`（`webtree\*.wbt`、`api_config.json` 等）。
+
+---
+
 ## 2. 运行环境（必须知道）
 
 | 项 | 值 |
