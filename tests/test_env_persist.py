@@ -52,9 +52,12 @@ def test_apply_env_now_writes_local_store(store, app):
     dlg.env_name_edit.setText('PP_TEST_COOKIE')
     dlg._apply_env_now()
     import json
-    saved = json.load(open(p, encoding='utf-8'))
-    assert saved.get('PP_TEST_COOKIE')
-    assert len(saved['PP_TEST_COOKIE']) == len(dlg.raw_cookie())
+    raw = json.load(open(p, encoding='utf-8'))
+    # 落盘是 DPAPI 密文（dpapi1:...），解出来才是原 cookie
+    assert raw.get('PP_TEST_COOKIE', '').startswith('dpapi1:')
+    from portpanel.core.secret_file import unseal
+    saved_val = unseal(raw['PP_TEST_COOKIE'])
+    assert saved_val == dlg.raw_cookie()
     assert '本机密钥库' in dlg.env_result_label.text()
     # 环境变量删掉（模拟重启）→ 状态仍显示就绪、来自本机密钥库
     os.environ.pop('PP_TEST_COOKIE', None)

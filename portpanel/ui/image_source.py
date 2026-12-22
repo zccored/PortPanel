@@ -298,7 +298,15 @@ def _secret_value(name: str):
             with open(path, encoding='utf-8') as fh:
                 _SECRETS_CACHE.update(path=path, mtime=mt, data=_json.load(fh) or {})
         v = _SECRETS_CACHE['data'].get(name)
-        return v if isinstance(v, str) and v else None
+        if isinstance(v, str) and v:
+            # 本机密钥库是密文（dpapi1:...）；旧明文值 unseal 原样返回
+            try:
+                from portpanel.core.secret_file import unseal
+                v = unseal(v)
+            except Exception:
+                pass
+            return v or None
+        return None
     except Exception:
         return None
 
@@ -335,7 +343,15 @@ def save_secret_value(name, value) -> bool:
                 data = {}
         if not isinstance(data, dict):
             data = {}
-        data[n] = str(value)
+        # 落盘一律密文（Windows DPAPI，当前用户+本机才能解）；顺手把库里其它明文条目也封上
+        try:
+            from portpanel.core.secret_file import seal
+            for _k, _v in list(data.items()):
+                if isinstance(_v, str) and _v and not _v.startswith('dpapi1:'):
+                    data[_k] = seal(_v)
+            data[n] = seal(str(value))
+        except Exception:
+            data[n] = str(value)
         d = os.path.dirname(path)
         if d:
             os.makedirs(d, exist_ok=True)
