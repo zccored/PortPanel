@@ -67,6 +67,8 @@ class EdgeDock(QObject):
         # 指针贴边收起：面板刚滑出时必须先离开边缘区一次，才允许“贴边→收起”，
         # 否则滑出的那一刻指针还在边上，会立刻又缩回去（来回抖）。
         self._edge_armed = False
+        # 常态伸出锁定：断点命中的时候，贴边栏必须保持展开（不允许自动收回）
+        self.pinned = False
         self._edge_timer = QTimer(self)
         self._edge_timer.setSingleShot(True)
         self._edge_timer.timeout.connect(self._on_edge_still)
@@ -121,6 +123,8 @@ class EdgeDock(QObject):
         """每 70ms 看一次指针：贴边 → 探出；离开面板且不贴边 → 收起。"""
         if not self.side or not self.w.isVisible():
             return
+        if self.pinned:          # 常态伸出（断点命中锁定）：指针怎么动都不收起
+            return
         pos = self._pointer()
         try:
             inside = self.w.frameGeometry().contains(pos)
@@ -152,6 +156,8 @@ class EdgeDock(QObject):
     def _on_edge_still(self):
         """指针贴着屏幕边缘停够 EDGE_HIDE_DELAY → 面板自动缩回（收起）。"""
         if not self.side or not self.w.isVisible() or self.hidden:
+            return
+        if self.pinned:          # 常态伸出：到点也不收
             return
         try:
             pos = self._pointer()
@@ -298,10 +304,36 @@ class EdgeDock(QObject):
         """收起：只留 STRIP 像素在屏幕内。"""
         if not self.side or not self.w.isVisible():
             return
+        if self.pinned:          # 常态伸出（断点命中锁定）→ 拒绝收起，保持展开
+            self.slide_in()
+            return
         self.hidden = True
         self._edge_timer.stop()
         self._edge_armed = False
         self._animate(self._hidden_pos())
+
+    def set_pinned(self, on: bool):
+        """常态伸出锁定（断点命中时用）。
+
+        True  → 立刻展开（若还在边缘缩着就滑回来），并且禁止一切自动收起；
+        False → 解除锁定，交还给正常的「指针离开 0.65s 自动收起」。
+        """
+        on = bool(on)
+        self.pinned = on
+        if on:
+            self._timer.stop()
+            try:
+                self._edge_timer.stop()
+            except Exception:
+                pass
+            if self.side:
+                self.slide_in()
+            return
+        # 解锁：指针不在面板里的话，走正常延时收起（_poll_tick 也会接着管）
+        if self.side and self.w.isVisible() and not self.hidden:
+            self._edge_armed = True
+            if not self._timer.isActive() and not self._anim_running():
+                self._timer.start(self.HIDE_DELAY)
 
     def slide_in(self):
         """展开：完整回到屏幕内。"""

@@ -119,6 +119,7 @@ class BreakpointManagerPanel(QWidget):
 
         self._win_w = 560
         self.resize(self._win_w, 300)
+        self._alert = False               # 断点命中高亮 + 常态伸出（见 alert_on）
         # 贴边自动隐藏（与详情面板同一套行为）
         try:
             from portpanel.ui.edge_dock import EdgeDock
@@ -129,6 +130,7 @@ class BreakpointManagerPanel(QWidget):
         try:
             from portpanel.ui.debug.bridge import get_bridge
             get_bridge().armedChanged.connect(lambda _n: self.refresh())
+            get_bridge().nodeArmedChanged.connect(self._on_node_armed_changed)
         except Exception:
             pass
         # 观察器要跟画板一致：节点增删/图纸切换也跟着刷新
@@ -143,11 +145,58 @@ class BreakpointManagerPanel(QWidget):
     def paintEvent(self, event):  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
-        rect = self.rect().adjusted(0, 0, -1, -1)
-        p.setPen(QPen(QColor(90, 170, 255, 200), 1))
+        alert = bool(getattr(self, '_alert', False))
+        if alert:
+            # 断点命中：亮红粗边 + 内圈柔光，一眼看到“停在这儿了”
+            rect = self.rect().adjusted(1, 1, -2, -2)
+            p.setPen(QPen(QColor(255, 92, 92, 255), 2))
+        else:
+            rect = self.rect().adjusted(0, 0, -1, -1)
+            p.setPen(QPen(QColor(90, 170, 255, 200), 1))
         p.setBrush(QColor(16, 22, 32, 246))
         p.drawRoundedRect(rect, self.RADIUS, self.RADIUS)
+        if alert:
+            inner = self.rect().adjusted(4, 4, -5, -5)
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(QColor(255, 120, 120, 90), 1))
+            p.drawRoundedRect(inner, max(0, self.RADIUS - 3), max(0, self.RADIUS - 3))
         p.end()
+
+    # ---------- 断点命中：常态伸出 + 高亮 ----------
+    def alert_on(self):
+        """断点被触发：贴边栏（若存在/在边缘缩着）常态伸出并高亮边框。"""
+        self.set_alert(True)
+
+    def alert_off(self):
+        """断点关闭 / 该步骤已放行（跳过）：解除高亮，允许贴边栏收回。"""
+        self.set_alert(False)
+
+    def set_alert(self, on: bool):
+        on = bool(on)
+        edge = getattr(self, '_edge', None)
+        if on:
+            # 被 ✕ 隐藏过也要拉出来；没有贴边就正常显示（不高亮也会伸出）
+            if not self.isVisible():
+                try:
+                    self.show()
+                except Exception:
+                    pass
+            try:
+                self.raise_()
+            except Exception:
+                pass
+        self._alert = on
+        if edge is not None:
+            try:
+                edge.set_pinned(on)       # True: 立刻展开+禁止自动收起；False: 交还自动收起
+            except Exception:
+                pass
+        self.update()
+
+    def _on_node_armed_changed(self, node, on):
+        """断点被关掉（圆点开关/全部关闭/切图清理）→ 解除命中高亮，允许收回。"""
+        if not on:
+            self.alert_off()
 
     def eventFilter(self, obj, event):  # noqa: N802
         if obj is self._header:

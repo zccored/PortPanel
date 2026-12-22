@@ -17512,6 +17512,13 @@ class FlowEditorDialog(QDialog):
                 node.breakpoint_dot.set_triggered(True)
         except Exception:
             pass
+        # 断点管理贴边栏：命中断点 → 常态伸出 + 高亮边框（直到断点关闭 / 本步放行）
+        try:
+            _mgr = getattr(self, '_bp_manager', None)
+            if _mgr is not None:
+                _mgr.alert_on()
+        except Exception:
+            pass
 
         from portpanel.ui.debug.panel_host import open_for_node
         panel = open_for_node(node, view=self.view)
@@ -17557,6 +17564,13 @@ class FlowEditorDialog(QDialog):
             try:
                 if getattr(node, 'breakpoint_dot', None) is not None:
                     node.breakpoint_dot.set_triggered(False)
+            except Exception:
+                pass
+            # 本步已放行/丢弃（跳过）→ 解除贴边栏高亮，允许收回
+            try:
+                _mgr = getattr(self, '_bp_manager', None)
+                if _mgr is not None:
+                    _mgr.alert_off()
             except Exception:
                 pass
             self._flow_paused = False
