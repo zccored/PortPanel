@@ -138,7 +138,7 @@ def describe_headers(headers) -> str:
         m_env = _ENV_PLACEHOLDER_RE.match(sv)
         if m_env:
             env_name = m_env.group(1)
-            env_val = os.environ.get(env_name)
+            env_val = lookup_env_value(env_name)
             if env_val:
                 parts.append(f"{k}(← 环境变量 {env_name} ✅ 长度 {len(env_val)})")
             else:
@@ -159,13 +159,19 @@ def describe_headers(headers) -> str:
 
 
 def env_status_text(name) -> str:
-    """某个环境变量在当前进程里到底有没有 —— 一句话结论。"""
+    """某个环境变量在当前程序里到底有没有 —— 一句话结论。
+
+    取值顺序与发送时一致：进程环境变量 → 本机密钥库 data/secrets.local.json。
+    """
     n = str(name or '').strip()
     if not n:
         return ''
     val = os.environ.get(n)
     if val:
         return f'✅ 环境变量 {n} 已就绪（长度 {len(val)}）'
+    sv = _secret_value(n)
+    if sv:
+        return f'✅ 环境变量 {n} 已在本机密钥库（长度 {len(sv)}，重启程序后仍有效）'
     return f'❌ 环境变量 {n} 当前程序读不到 —— 请求不会带上它'
 
 
@@ -274,12 +280,17 @@ def env_is_persisted(name) -> bool:
 _SECRETS_CACHE = {'path': '', 'mtime': 0.0, 'data': {}}
 
 
+def _secrets_path() -> str:
+    """本机密钥库路径：data/secrets.local.json（已 gitignore，不进仓库 / 不进 .wbt）。"""
+    base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    return os.path.join(base, 'data', 'secrets.local.json')
+
+
 def _secret_value(name: str):
     """本地密钥文件兜底：data/secrets.local.json（不进仓库）。"""
     try:
         import json as _json
-        base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        path = os.path.join(base, 'data', 'secrets.local.json')
+        path = _secrets_path()
         if not os.path.exists(path):
             return None
         mt = os.path.getmtime(path)
@@ -290,6 +301,56 @@ def _secret_value(name: str):
         return v if isinstance(v, str) and v else None
     except Exception:
         return None
+
+
+def lookup_env_value(name: str) -> str:
+    """按发送时的顺序取值：进程环境变量 → 本机密钥库 data/secrets.local.json。"""
+    n = str(name or '').strip()
+    if not n:
+        return ''
+    return os.environ.get(n) or _secret_value(n) or ''
+
+
+def save_secret_value(name, value) -> bool:
+    """把 ${ENV:NAME} 的值写进本机密钥库 data/secrets.local.json（返回是否成功）。
+
+    为什么不写系统环境变量：往 HKCU\\Environment 写值会被杀软当持久化行为拦截；
+    而这个密钥库本来就在用（tools/browser_cookies.py 同样写它），已被 .gitignore
+    覆盖、不进 .wbt、不进仓库；发送链路本来就有 os.environ → _secret_value 的
+    兜底，所以写进去之后**重启程序仍然能取到真值**，不会再出现「设置好第一次能
+    用、重启后 ${ENV:...} 读不到」。
+    """
+    try:
+        import json as _json
+        n = str(name or '').strip()
+        if not n or value is None or str(value) == '':
+            return False
+        path = _secrets_path()
+        data = {}
+        if os.path.exists(path):
+            try:
+                with open(path, encoding='utf-8') as fh:
+                    data = _json.load(fh) or {}
+            except Exception:
+                data = {}
+        if not isinstance(data, dict):
+            data = {}
+        data[n] = str(value)
+        d = os.path.dirname(path)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            _json.dump(data, fh, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+        try:
+            _SECRETS_CACHE.update(path=path, mtime=os.path.getmtime(path),
+                                  data=dict(data))
+        except Exception:
+            pass
+        return True
+    except Exception:
+        return False
 
 
 def resolve_env_in_headers(extra):
@@ -917,9 +978,10 @@ class CookieImportDialog(QDialog):
         env_row.addWidget(self.env_name_edit, 1)
         self.env_apply_btn = QPushButton('💾 立即生效（本程序）+ 复制 setx 命令')
         self.env_apply_btn.setToolTip(
-            '把值写进当前进程的环境变量（本程序马上就能用），\n'
-            '同时把 setx 命令复制到剪贴板，粘到终端执行可永久保存。\n'
-            '注意 setx 命令行长度上限 1024 字符，超长请用「系统属性 → 环境变量」图形界面添加。')
+            '把值写进当前进程（本程序马上就能用），并写入本机密钥库\n'
+            'data/secrets.local.json —— 重启程序后仍然有效。\n'
+            '同时把 setx 命令复制到剪贴板（可选，让其它程序也能读到；\n'
+            'setx 命令行上限 1024 字符，超长请用「系统属性 → 环境变量」图形界面添加）。')
         self.env_apply_btn.clicked.connect(self._apply_env_now)
         env_row.addWidget(self.env_apply_btn)
         self.env_reload_btn = QPushButton('📥 重新读取系统环境变量')
@@ -996,47 +1058,51 @@ class CookieImportDialog(QDialog):
                 '⚠️ 环境变量名为空 —— 这样保存下去不会变成占位符，而是直接存明文。')
             self.env_state_label.setStyleSheet("font-size: 11px; color: #8a6d3b;")
             return
-        has = bool(os.environ.get(name))
+        has = bool(lookup_env_value(name))
         txt = env_status_text(name)
         if has:
-            # 区分"只活在当前进程"与"系统里也有"——前者关掉程序就没了
-            txt += ('　✅ 系统里也有，重启后依然有效。' if env_is_persisted(name)
-                    else '　⚠️ 只在本程序进程里，系统里没有 —— 关掉程序就没了。'
-                         '请点「💾 立即生效」把 setx 命令粘到终端执行一次。')
+            if _secret_value(name):
+                txt += '　✅ 已在本机密钥库 data/secrets.local.json —— 重启程序后依然有效。'
+            elif env_is_persisted(name):
+                txt += '　✅ 系统里也有，重启后依然有效。'
+            else:
+                txt += ('　⚠️ 只在本程序进程里，关掉程序就没了 —— '
+                        '点「💾 立即生效」写入本机密钥库。')
         else:
-            txt += ('　→ 点「💾 立即生效」把上面的值写进本程序并拿到 setx 命令；'
+            txt += ('　→ 点「💾 立即生效」把上面的值写进本机密钥库（重启程序后仍有效）；'
                     '如果变量是别处设好的，点「📥 重新读取系统环境变量」免重启读进来。')
         self.env_state_label.setText(txt)
         self.env_state_label.setStyleSheet(
             "font-size: 11px; color: %s;" % ('#2e7d32' if has else '#c0392b'))
 
     def _apply_env_now(self):
-        """把值写进**当前程序进程**，并把 setx 命令放进剪贴板。
+        """把值写进**当前程序进程**并写入本机密钥库（重启后仍有效）。
 
-        为什么只写进程内、不替用户写系统：往 `HKCU\\Environment` 写变量
-        是杀软眼里的持久化行为（本程序就因此被拦过），所以这一步交给用户
-        自己执行一次 setx —— 执行完回来点「📥 重新读取系统环境变量」，不用重启。
+        - 进程内：os.environ[name] → 本程序马上能用；
+        - 本机密钥库：data/secrets.local.json（已 gitignore、不进 .wbt/仓库）
+          → 下次启动程序时发送链路（os.environ 或 _secret_value）照样能取到；
+        - 可选：仍把 setx 命令放进剪贴板，给「其它程序也要用这个变量」的场景；
+          不写注册表（HKCU\\Environment 的持久化写会被杀软拦）。
         """
         name = self.env_name_edit.text().strip()
         if not name or not self._parsed:
             return
         os.environ[name] = self._parsed
+        saved = save_secret_value(name, self._parsed)
 
         cmd = f'setx {name} "{self._parsed}"'
         try:
             from PySide6.QtWidgets import QApplication
             QApplication.clipboard().setText(cmd)
-            copied = '✅ setx 命令已复制到剪贴板。'
+            copied = 'setx 命令也已复制到剪贴板（可选，给其它程序也读这个变量的场景）。'
         except Exception:
             copied = ''
         longer = ' ⚠️ 值超过 1024 字符，setx 会失败，请改用系统「环境变量」图形界面。' \
             if len(cmd) > 1024 else ''
+        saved_txt = ('✅ 已写入本机密钥库 data/secrets.local.json —— 重启本程序后仍然有效。'
+                     if saved else '⚠️ 写入本机密钥库失败 —— 重启程序后需要重新设置一次。')
         self.env_result_label.setText(
-            f'本程序内已生效（{name}，长度 {len(self._parsed)}）。\n'
-            f'{copied}\n'
-            '想让它在重启后依然有效：把这条命令粘到 PowerShell / CMD 里执行一次，'
-            '然后回到这里点「📥 重新读取系统环境变量」（不用重启程序）。'
-            f'{longer}')
+            f'{name} 已生效（长度 {len(self._parsed)}）。\n{saved_txt}\n{copied}{longer}')
         self._refresh_env_state()
 
     def _reload_env(self):
@@ -1058,7 +1124,7 @@ class CookieImportDialog(QDialog):
         # 环境变量模式 + 变量没设 = 保存下去也一定取不到真值，在关闭前拦住
         if self.use_env_check.isChecked():
             name = self.env_name_edit.text().strip()
-            if name and not os.environ.get(name):
+            if name and not lookup_env_value(name):
                 box = QMessageBox(self)
                 box.setIcon(QMessageBox.Warning)
                 box.setWindowTitle('环境变量还没生效')
